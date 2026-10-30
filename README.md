@@ -13,7 +13,6 @@ Epitech G-ING-910 project. Status: skeleton, contract functions not implemented 
 - [Roles and trust](docs/roles-trust.md)
 - [Decentralisation test](docs/decentralisation-test.md)
 - [Decisions](docs/decisions.md)
-- [Roadmap and task split](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## Quick start
