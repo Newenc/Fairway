@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.28;
+
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+
+/// @title Fairway ride escrow
+/// @notice Holds each ride's fare until the ride is confirmed, timed out or ruled on.
+/// @dev Skeleton: state machine, storage, events and errors are fixed; function bodies are TODO.
+///      See docs/contract-spec.md for the expected behaviour of every function.
+contract Ride is ReentrancyGuard {
+    using SafeERC20 for IERC20;
+
+    enum Status {
+        None,
+        Requested,
+        Accepted,
+        Arrived,
+        InProgress,
+        Claimed,
+        Disputed,
+        Completed,
+        Cancelled,
+        Resolved
+    }
+
+    enum ClaimKind {
+        None,
+        NoShow,
+        Completed
+    }
+
+    /// @dev Set once in the constructor; there is no setter.
+    struct Config {
+        address arbiter;
+        address treasury;
+        uint16 feeBps;
+        uint256 minDriverNet;
+        uint256 driverBond;
+        uint256 disputeBond;
+        uint256 cancelFee;
+        uint256 waitFeePerMinute;
+        uint32 acceptWindow;
+        uint32 freeCancelWindow;
+        uint32 freeWait;
+        uint32 noShowWait;
+        uint32 challengeWindow;
+        uint32 ruleWindow;
+        uint32 maxRideDuration;
+    }
+
+    struct RideData {
+        address passenger;
+        address driver;
+        Status status;
+        ClaimKind claim;
+        uint256 fare;
+        uint256 driverNet;
+        uint256 maxWaitFee;
+        bytes32 pickupCommit;
+        bytes32 traceRoot;
+        uint64 requestedAt;
+        uint64 acceptedAt;
+        uint64 arriveDeadline;
+        uint64 arrivedAt;
+        uint64 startedAt;
+        uint64 claimedAt;
+        uint64 disputedAt;
+    }
+
+    uint16 public constant MAX_FEE_BPS = 1_500;
+
+    IERC20 public immutable token;
+    Config private _config;
+
+    uint256 public rideCount;
+    mapping(uint256 rideId => RideData) private _rides;
+    mapping(address account => uint256) public owed;
+
+    event RideRequested(uint256 indexed rideId, address indexed passenger, uint256 fare, uint256 driverNet);
+    event RideAccepted(uint256 indexed rideId, address indexed driver, uint64 arriveDeadline);
+    event DriverArrived(uint256 indexed rideId, uint64 arrivedAt);
+    event RideStarted(uint256 indexed rideId, uint64 startedAt);
+    event RideCompleted(uint256 indexed rideId, uint256 toDriver, uint256 fee, uint256 refund);
+    event RideCancelled(uint256 indexed rideId, address indexed by, uint256 toDriver, uint256 refund);
+    event Claimed(uint256 indexed rideId, ClaimKind kind, bytes32 traceRoot);
+    event Disputed(uint256 indexed rideId, bytes32 evidenceHash);
+    event Ruled(uint256 indexed rideId, uint16 driverShareBps, bool byDefault);
+    event Withdrawn(address indexed account, uint256 amount);
+
+    error ZeroAddress();
+    error FeeTooHigh(uint16 feeBps);
+    error NetBelowMinimum(uint256 driverNet, uint256 minimum);
+    error NetAboveFare(uint256 driverNet, uint256 fare);
+    error WrongStatus(Status expected, Status actual);
+    error NotPassenger(address caller);
+    error NotDriver(address caller);
+    error NotArbiter(address caller);
+    error TooEarly(uint64 availableAt);
+    error TooLate(uint64 deadline);
+    error BadPickupSecret();
+    error NothingOwed();
+    error NotImplemented();
+
+    constructor(IERC20 token_, Config memory config_) {
+        if (address(token_) == address(0) || config_.arbiter == address(0) || config_.treasury == address(0)) {
+            revert ZeroAddress();
+        }
+        if (config_.feeBps > MAX_FEE_BPS) revert FeeTooHigh(config_.feeBps);
+        token = token_;
+        _config = config_;
+    }
+
+    function getConfig() external view returns (Config memory) {
+        return _config;
+    }
+
+    function getRide(uint256 rideId) external view returns (RideData memory) {
+        return _rides[rideId];
+    }
+
+    // Passenger
+
+    function requestRide(uint256 fare, uint256 driverNet, uint256 maxWaitFee, bytes32 pickupCommit)
+        external
+        returns (uint256 rideId)
+    {
+        fare;
+        driverNet;
+        maxWaitFee;
+        pickupCommit;
+        rideId;
+        revert NotImplemented();
+    }
+
+    function cancel(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function confirmDropoff(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function dispute(uint256 rideId, bytes32 evidenceHash) external {
+        rideId;
+        evidenceHash;
+        revert NotImplemented();
+    }
+
+    // Driver
+
+    function acceptRide(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function markArrived(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function startRide(uint256 rideId, bytes32 pickupSecret) external {
+        rideId;
+        pickupSecret;
+        revert NotImplemented();
+    }
+
+    function claimNoShow(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function claimCompleted(uint256 rideId, bytes32 traceRoot) external {
+        rideId;
+        traceRoot;
+        revert NotImplemented();
+    }
+
+    // Anyone, once a deadline has passed
+
+    function expire(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function driverLate(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function abandon(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function finalize(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    function defaultRule(uint256 rideId) external {
+        rideId;
+        revert NotImplemented();
+    }
+
+    // Arbiter
+
+    function rule(uint256 rideId, uint16 driverShareBps) external {
+        rideId;
+        driverShareBps;
+        revert NotImplemented();
+    }
+
+    // Payouts
+
+    function withdraw() external nonReentrant {
+        uint256 amount = owed[msg.sender];
+        if (amount == 0) revert NothingOwed();
+        owed[msg.sender] = 0;
+        token.safeTransfer(msg.sender, amount);
+        emit Withdrawn(msg.sender, amount);
+    }
+}

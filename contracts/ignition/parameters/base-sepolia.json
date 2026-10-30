@@ -1,0 +1,11 @@
+{
+  "RideModule": {
+    "acceptWindow": 120,
+    "freeCancelWindow": 60,
+    "freeWait": 60,
+    "noShowWait": 180,
+    "challengeWindow": 600,
+    "ruleWindow": 600,
+    "maxRideDuration": 900
+  }
+}

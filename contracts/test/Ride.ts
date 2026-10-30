@@ -1,0 +1,125 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { network } from "hardhat";
+import { getAddress, zeroAddress } from "viem";
+
+// Real-world defaults from docs/contract-spec.md (6-decimal amounts, seconds).
+function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
+  return {
+    arbiter,
+    treasury,
+    feeBps: 1_000,
+    minDriverNet: 9_000_000n,
+    driverBond: 3_000_000n,
+    disputeBond: 2_000_000n,
+    cancelFee: 7_200_000n,
+    waitFeePerMinute: 700_000n,
+    acceptWindow: 5 * 60,
+    freeCancelWindow: 2 * 60,
+    freeWait: 2 * 60,
+    noShowWait: 7 * 60,
+    challengeWindow: 24 * 60 * 60,
+    ruleWindow: 72 * 60 * 60,
+    maxRideDuration: 3 * 60 * 60,
+  };
+}
+
+describe("Ride", async function () {
+  const { viem } = await network.create();
+  const [deployer, , , arbiter, treasury] = await viem.getWalletClients();
+
+  async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
+    const usdc = await viem.deployContract("MockUSDC");
+    const ride = await viem.deployContract("Ride", [
+      usdc.address,
+      { ...config(arbiter.account.address, treasury.account.address), ...overrides },
+    ]);
+    return { usdc, ride };
+  }
+
+  describe("deployment", function () {
+    it("stores the token and the config", async function () {
+      const { usdc, ride } = await deploy();
+      assert.equal(await ride.read.token(), getAddress(usdc.address));
+      const stored = await ride.read.getConfig();
+      assert.equal(stored.arbiter, getAddress(arbiter.account.address));
+      assert.equal(stored.treasury, getAddress(treasury.account.address));
+      assert.equal(stored.feeBps, 1_000);
+      assert.equal(stored.minDriverNet, 9_000_000n);
+    });
+
+    it("rejects a fee above the cap", async function () {
+      const usdc = await viem.deployContract("MockUSDC");
+      await assert.rejects(
+        viem.deployContract("Ride", [
+          usdc.address,
+          { ...config(arbiter.account.address, treasury.account.address), feeBps: 1_501 },
+        ]),
+        /FeeTooHigh/,
+      );
+    });
+
+    it("rejects a zero arbiter", async function () {
+      const usdc = await viem.deployContract("MockUSDC");
+      await assert.rejects(
+        viem.deployContract("Ride", [usdc.address, config(zeroAddress, treasury.account.address)]),
+        /ZeroAddress/,
+      );
+    });
+  });
+
+  describe("withdraw", function () {
+    it("reverts when nothing is owed", async function () {
+      const { ride } = await deploy();
+      await viem.assertions.revertWithCustomError(
+        ride.write.withdraw({ account: deployer.account }),
+        ride,
+        "NothingOwed",
+      );
+    });
+  });
+
+  // One todo per rule in docs/contract-spec.md. Replace each with a real test when the function is written.
+  describe("request", function () {
+    it.todo("locks fare + maxWaitFee and emits RideRequested");
+    it.todo("rejects driverNet below minDriverNet");
+    it.todo("rejects driverNet above what the fee leaves");
+    it.todo("passenger can cancel for a full refund before acceptance");
+    it.todo("anyone can expire an unaccepted ride after acceptWindow");
+  });
+
+  describe("accept and arrival", function () {
+    it.todo("driver accepts and posts the bond");
+    it.todo("passenger cancels inside freeCancelWindow: full refund, bond back");
+    it.todo("passenger cancels after freeCancelWindow: cancelFee to driver");
+    it.todo("driver cancels after accepting: refund + bond to passenger");
+    it.todo("anyone triggers driverLate after arriveDeadline: refund + bond to passenger");
+    it.todo("only the driver can markArrived, only before arriveDeadline");
+  });
+
+  describe("pickup", function () {
+    it.todo("startRide with the right secret moves to InProgress and charges waiting time");
+    it.todo("startRide with a wrong secret reverts BadPickupSecret");
+    it.todo("waiting fee is capped at maxWaitFee");
+    it.todo("claimNoShow only after arrivedAt + noShowWait");
+  });
+
+  describe("completion", function () {
+    it.todo("confirmDropoff credits driver net + wait, fee to treasury, rest and bond back");
+    it.todo("claimCompleted opens the challenge window");
+    it.todo("finalize after challengeWindow executes the claim");
+    it.todo("finalize before challengeWindow reverts TooEarly");
+    it.todo("anyone can abandon after maxRideDuration with no claim");
+  });
+
+  describe("disputes", function () {
+    it.todo("passenger disputes inside the window and posts disputeBond");
+    it.todo("only the arbiter can rule, only on a disputed ride");
+    it.todo("ruling splits only this ride's pot");
+    it.todo("defaultRule after ruleWindow: bonds back, fare split 50/50");
+  });
+
+  describe("withdraw after settlement", function () {
+    it.todo("pays owed USDC once and zeroes the balance");
+  });
+});
