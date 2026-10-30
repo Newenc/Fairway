@@ -1,6 +1,6 @@
 # Relay (Supabase)
 
-Carries what must not go on chain: the exact pickup address and the chat between passenger and driver. It never holds keys or funds. If it goes down, funded rides still end through the contract's deadlines.
+Carries what must not go on chain: the exact pickup address, the chat between passenger and driver until pickup, and the encrypted GPS trace used as dispute evidence. It never holds keys or funds. If it goes down, funded rides still end through the contract's deadlines.
 
 ## Draft schema
 
@@ -9,7 +9,7 @@ create table ride_messages (
   id bigint generated always as identity primary key,
   ride_id bigint not null,          -- Ride.sol ride id
   sender text not null,             -- wallet address
-  kind text not null check (kind in ('pickup_address', 'chat')),
+  kind text not null check (kind in ('pickup_address', 'chat', 'gps_trace')),
   body text not null,
   created_at timestamptz not null default now()
 );

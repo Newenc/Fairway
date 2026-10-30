@@ -5,7 +5,7 @@
  (React+wagmi)  │                      │  (React+wagmi)
                 ├── Ride.sol on Base Sepolia ──┤   money, rules, deadlines
                 │   (USDC escrow)              │
-                └── Supabase relay ────────────┘   pickup address, chat
+                └── Supabase relay ────────────┘   pickup address, chat until pickup
 ```
 
 ## On chain: money only
@@ -20,7 +20,7 @@ Open requests are read from `RideRequested` events, with a coarse zone (geohash)
 
 | Piece | Holds | Can | Cannot |
 |---|---|---|---|
-| Supabase (relay) | exact pickup address, chat, encrypted GPS trace | read, delay or drop messages | move funds, sign for anyone |
+| Supabase (relay) | exact pickup address, chat until pickup, encrypted GPS trace | read, delay or drop messages | move funds, sign for anyone |
 | Phones | pickup secret, GPS trace | show the secret as a QR code | |
 | Frontend | nothing secret | build and send transactions | anything the wallet does not sign |
 

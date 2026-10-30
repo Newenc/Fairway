@@ -39,7 +39,7 @@ Example: fare 20 USDC, `maxWaitFee` 7 USDC, so the passenger locks 27 USDC. Fee 
 | - | `requestRide(fare, driverNet, maxWaitFee, pickupCommit)` | passenger | `driverNet >= minDriverNet`, `driverNet <= fare - fee` | locks `fare + maxWaitFee` | Requested |
 | Requested | `cancel` | passenger | | full refund | Cancelled |
 | Requested | `expire` | anyone | after `acceptWindow` | full refund | Cancelled |
-| Requested | `acceptRide` | any driver | before `acceptWindow`; sets `arriveDeadline` | locks `driverBond` | Accepted |
+| Requested | `acceptRide` | any driver but the passenger | before `acceptWindow`; sets `arriveDeadline` | locks `driverBond` | Accepted |
 | Accepted | `cancel` | passenger | within `freeCancelWindow` of acceptance | full refund, bond back | Cancelled |
 | Accepted | `cancel` | passenger | after `freeCancelWindow` | `cancelFee` to driver, rest refunded, bond back | Cancelled |
 | Accepted | `cancel` | driver | | refund + bond to passenger | Cancelled |
@@ -62,4 +62,4 @@ Settlements only credit `owed`; money leaves only through `withdraw` (pull payme
 
 - Default ruling (50/50) when the arbiter is silent.
 - `markArrived` is the driver's word: it can inflate waiting time, bounded by `maxWaitFee` and the dispute.
-- Funding in one transaction with USDC `permit` (EIP-2612) instead of `approve` + `requestRide`.
+- Funding in one transaction with a `requestRideWithPermit` variant (USDC permit, EIP-2612) next to `approve` + `requestRide`.
