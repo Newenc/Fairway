@@ -62,4 +62,5 @@ Settlements only credit `owed`; money leaves only through `withdraw` (pull payme
 
 - Default ruling (50/50) when the arbiter is silent.
 - `markArrived` is the driver's word: it can inflate waiting time, bounded by `maxWaitFee` and the dispute.
+- Pickup zone (geohash) and distance in `requestRide` and `RideRequested`: French law (LOM) requires the driver to see the distance and their net before accepting.
 - Funding in one transaction with a `requestRideWithPermit` variant (USDC permit, EIP-2612) next to `approve` + `requestRide`.
