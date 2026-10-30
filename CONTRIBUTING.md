@@ -2,10 +2,12 @@
 
 ## Workflow
 
-1. Pick an issue on the project board and assign yourself.
+1. Each slice issue has one owner: contract, tests and frontend for that feature.
 2. Branch from `main`: `feat/<short-name>`, `fix/<short-name>` or `docs/<short-name>`.
-3. Open a pull request; one teammate reviews it; CI must pass.
-4. Squash and merge. Never push directly to `main`.
+3. Open a pull request and merge it yourself once CI passes.
+4. Ask for a review when you change the shared interface: contract functions, events, errors.
+
+Small fixes can go straight to `main`.
 
 ## Commits
 
