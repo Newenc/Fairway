@@ -64,3 +64,6 @@ Settlements only credit `owed`; money leaves only through `withdraw` (pull payme
 - `markArrived` is the driver's word: it can inflate waiting time, bounded by `maxWaitFee` and the dispute.
 - Pickup zone (geohash) and distance in `requestRide` and `RideRequested`: French law (LOM) requires the driver to see the distance and their net before accepting.
 - Funding in one transaction with a `requestRideWithPermit` variant (USDC permit, EIP-2612) next to `approve` + `requestRide`.
+- How `arriveDeadline` is set: `acceptRide` has no ETA yet. Proposal: `acceptRide(rideId, etaSeconds)` capped by a new `maxEta` in `Config`.
+- `RideData` has no field for the waiting fee computed at `startRide`.
+- Exact split in `rule`. Proposal: driver gets `share x (driverNet + waitFee)`, treasury `share x fee`, passenger the rest; the loser's bond goes to the winner.
