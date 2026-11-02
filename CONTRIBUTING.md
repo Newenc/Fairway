@@ -4,7 +4,7 @@
 
 All work is tracked in [issues](https://github.com/Newenc/Fairway/issues) and on the [project board](https://github.com/users/Newenc/projects/1).
 
-- The work is split into three slices (#2, #3, #4). Each slice has one owner, who does its contract functions, tests and screens.
+- The work is split into three slices (#2, #3, #4). Each slice has an owner who answers for it end to end; sub-issues can be assigned to others to balance the load. Everyone explains every slice at the defences.
 - Each slice has sub-issues, one per pull request. Each issue says why it matters, what it depends on and when it is done.
 - The `Sprint` field says which week an issue is planned for. Take issues from the current sprint, in dependency order.
 - Work outside an issue? Create the issue first, so the board stays complete.
