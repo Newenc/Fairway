@@ -14,7 +14,7 @@
 
 Stored per ride: amounts, timestamps, `pickupCommit`, and on a claim the Merkle root of the GPS trace. Never a position or an address in clear.
 
-Open requests are read from `RideRequested` events, with a coarse zone (geohash) to come.
+Open requests are read from `RideRequested` events, filtered by their indexed pickup zone (5-character geohash).
 
 ## Off chain
 

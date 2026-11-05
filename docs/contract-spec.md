@@ -30,13 +30,17 @@ At request time the passenger's app draws a random 32-byte `pickupSecret` and st
 
 A 4-digit PIN is not enough: anyone can brute-force 10,000 hashes from the public commit.
 
+## Pickup zone and distance
+
+`requestRide` takes a 5-character geohash of the pickup area (`bytes5`, about 5 km) and the ride distance in metres. Both are stored and emitted in `RideRequested`, with the zone indexed so drivers can filter requests by area. French law (LOM) requires the driver to see the distance and their net before accepting. The exact address never goes on chain.
+
 ## Lifecycle
 
 Example: fare 20 USDC, `maxWaitFee` 7 USDC, so the passenger locks 27 USDC. Fee 10%, so `driverNet` = 18 USDC.
 
 | From | Function | Caller | Condition | Money | To |
 |---|---|---|---|---|---|
-| - | `requestRide(fare, driverNet, maxWaitFee, pickupCommit)` | passenger | `driverNet >= minDriverNet`, `driverNet <= fare - fee` | locks `fare + maxWaitFee` | Requested |
+| - | `requestRide(fare, driverNet, maxWaitFee, pickupCommit, pickupZone, distance)` | passenger | `driverNet >= minDriverNet`, `driverNet <= fare - fee` | locks `fare + maxWaitFee` | Requested |
 | Requested | `cancel` | passenger | | full refund | Cancelled |
 | Requested | `expire` | anyone | after `acceptWindow` | full refund | Cancelled |
 | Requested | `acceptRide` | any driver but the passenger | before `acceptWindow`; sets `arriveDeadline` | locks `driverBond` | Accepted |
@@ -62,7 +66,6 @@ Settlements only credit `owed`; money leaves only through `withdraw` (pull payme
 
 - Default ruling (50/50) when the arbiter is silent.
 - `markArrived` is the driver's word: it can inflate waiting time, bounded by `maxWaitFee` and the dispute.
-- Pickup zone (geohash) and distance in `requestRide` and `RideRequested`: French law (LOM) requires the driver to see the distance and their net before accepting.
 - Funding in one transaction with a `requestRideWithPermit` variant (USDC permit, EIP-2612) next to `approve` + `requestRide`.
 - How `arriveDeadline` is set: `acceptRide` has no ETA yet. Proposal: `acceptRide(rideId, etaSeconds)` capped by a new `maxEta` in `Config`.
 - `RideData` has no field for the waiting fee computed at `startRide`.

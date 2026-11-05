@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { network } from "hardhat";
-import { getAddress, zeroAddress } from "viem";
+import { getAddress, keccak256, stringToHex, zeroAddress } from "viem";
 
 // Real-world defaults from docs/contract-spec.md (6-decimal amounts, seconds).
 function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
@@ -26,7 +26,15 @@ function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
 
 describe("Ride", async function () {
   const { viem } = await network.create();
-  const [deployer, , , arbiter, treasury] = await viem.getWalletClients();
+  const [deployer, passenger, , arbiter, treasury] = await viem.getWalletClients();
+
+  // Running example from the issues: fare 20, max waiting fee 7, so 27 locked; fee 2, driver net 18.
+  const FARE = 20_000_000n;
+  const NET = 18_000_000n;
+  const MAX_WAIT = 7_000_000n;
+  const ZONE = stringToHex("u09tv", { size: 5 });
+  const DISTANCE = 8_000;
+  const COMMIT = keccak256(stringToHex("pickup secret", { size: 32 }));
 
   async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
     const usdc = await viem.deployContract("MockUSDC");
@@ -35,6 +43,19 @@ describe("Ride", async function () {
       { ...config(arbiter.account.address, treasury.account.address), ...overrides },
     ]);
     return { usdc, ride };
+  }
+
+  async function deployFunded() {
+    const { usdc, ride } = await deploy();
+    await usdc.write.mint([passenger.account.address, 100_000_000n]);
+    await usdc.write.approve([ride.address, 100_000_000n], { account: passenger.account });
+    return { usdc, ride };
+  }
+
+  function request(ride: Awaited<ReturnType<typeof deploy>>["ride"], driverNet = NET) {
+    return ride.write.requestRide([FARE, driverNet, MAX_WAIT, COMMIT, ZONE, DISTANCE], {
+      account: passenger.account,
+    });
   }
 
   describe("deployment", function () {
@@ -81,9 +102,58 @@ describe("Ride", async function () {
 
   // One todo per rule in docs/contract-spec.md. Replace each with a real test when the function is written.
   describe("request", function () {
-    it.todo("locks fare + maxWaitFee and emits RideRequested");
-    it.todo("rejects driverNet below minDriverNet");
-    it.todo("rejects driverNet above what the fee leaves");
+    it("locks fare + maxWaitFee and emits RideRequested", async function () {
+      const { usdc, ride } = await deployFunded();
+      await viem.assertions.emitWithArgs(request(ride), ride, "RideRequested", [
+        1n,
+        getAddress(passenger.account.address),
+        ZONE,
+        FARE,
+        NET,
+        MAX_WAIT,
+        DISTANCE,
+      ]);
+      assert.equal(await usdc.read.balanceOf([ride.address]), FARE + MAX_WAIT);
+      assert.equal(await usdc.read.balanceOf([passenger.account.address]), 100_000_000n - FARE - MAX_WAIT);
+    });
+
+    it("stores the ride as Requested with its zone and distance", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      const r = await ride.read.getRide([1n]);
+      assert.equal(r.passenger, getAddress(passenger.account.address));
+      assert.equal(r.status, 1);
+      assert.equal(r.fare, FARE);
+      assert.equal(r.driverNet, NET);
+      assert.equal(r.maxWaitFee, MAX_WAIT);
+      assert.equal(r.pickupCommit, COMMIT);
+      assert.equal(r.pickupZone, ZONE);
+      assert.equal(r.distance, DISTANCE);
+      assert.equal(await ride.read.rideCount(), 1n);
+    });
+
+    it("rejects driverNet below minDriverNet", async function () {
+      const { ride } = await deployFunded();
+      await viem.assertions.revertWithCustomErrorWithArgs(request(ride, 8_000_000n), ride, "NetBelowMinimum", [
+        8_000_000n,
+        9_000_000n,
+      ]);
+    });
+
+    it("rejects driverNet above what the fee leaves", async function () {
+      const { ride } = await deployFunded();
+      await viem.assertions.revertWithCustomErrorWithArgs(request(ride, 19_000_000n), ride, "NetAboveFare", [
+        19_000_000n,
+        FARE,
+      ]);
+    });
+
+    it("reverts without USDC allowance", async function () {
+      const { usdc, ride } = await deploy();
+      await usdc.write.mint([passenger.account.address, 100_000_000n]);
+      await assert.rejects(request(ride), /ERC20InsufficientAllowance/);
+    });
+
     it.todo("passenger can cancel for a full refund before acceptance");
     it.todo("anyone can expire an unaccepted ride after acceptWindow");
   });
