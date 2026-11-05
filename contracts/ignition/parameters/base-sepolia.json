@@ -6,6 +6,7 @@
     "noShowWait": 180,
     "challengeWindow": 600,
     "ruleWindow": 600,
-    "maxRideDuration": 900
+    "maxRideDuration": 900,
+    "maxEta": 300
   }
 }

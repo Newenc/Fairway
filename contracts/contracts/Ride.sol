@@ -48,6 +48,7 @@ contract Ride is ReentrancyGuard {
         uint32 challengeWindow;
         uint32 ruleWindow;
         uint32 maxRideDuration;
+        uint32 maxEta;
     }
 
     struct RideData {
@@ -110,6 +111,8 @@ contract Ride is ReentrancyGuard {
     error NotArbiter(address caller);
     error TooEarly(uint64 availableAt);
     error TooLate(uint64 deadline);
+    error EtaTooLong(uint32 eta, uint32 maximum);
+    error PassengerCannotAccept();
     error BadPickupSecret();
     error NothingOwed();
     error NotImplemented();
@@ -181,9 +184,24 @@ contract Ride is ReentrancyGuard {
 
     // Driver
 
-    function acceptRide(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+    /// @param eta Seconds the driver promises to reach the pickup in, capped by maxEta.
+    function acceptRide(uint256 rideId, uint32 eta) external {
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Requested);
+        if (msg.sender == r.passenger) revert PassengerCannotAccept();
+        Config storage c = _config;
+        uint64 deadline = r.requestedAt + c.acceptWindow;
+        if (block.timestamp >= deadline) revert TooLate(deadline);
+        if (eta > c.maxEta) revert EtaTooLong(eta, c.maxEta);
+
+        uint64 arriveDeadline = uint64(block.timestamp) + eta;
+        r.driver = msg.sender;
+        r.status = Status.Accepted;
+        r.acceptedAt = uint64(block.timestamp);
+        r.arriveDeadline = arriveDeadline;
+
+        token.safeTransferFrom(msg.sender, address(this), c.driverBond);
+        emit RideAccepted(rideId, msg.sender, arriveDeadline);
     }
 
     function markArrived(uint256 rideId) external {
@@ -244,6 +262,10 @@ contract Ride is ReentrancyGuard {
     }
 
     // Internal
+
+    function _requireStatus(RideData storage r, Status expected) private view {
+        if (r.status != expected) revert WrongStatus(expected, r.status);
+    }
 
     function _fee(uint256 fare) private view returns (uint256) {
         return (fare * _config.feeBps) / 10_000;

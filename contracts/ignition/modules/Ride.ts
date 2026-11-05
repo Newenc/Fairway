@@ -24,6 +24,7 @@ export function rideConfig(m: IgnitionModuleBuilder) {
     challengeWindow: m.getParameter("challengeWindow", 24 * 60 * 60),
     ruleWindow: m.getParameter("ruleWindow", 72 * 60 * 60),
     maxRideDuration: m.getParameter("maxRideDuration", 3 * 60 * 60),
+    maxEta: m.getParameter("maxEta", 20 * 60),
   };
 }
 

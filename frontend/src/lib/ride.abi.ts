@@ -83,6 +83,11 @@ export const rideAbi = [
             "internalType": "uint32",
             "name": "maxRideDuration",
             "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "maxEta",
+            "type": "uint32"
           }
         ],
         "internalType": "struct Ride.Config",
@@ -96,6 +101,22 @@ export const rideAbi = [
   {
     "inputs": [],
     "name": "BadPickupSecret",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint32",
+        "name": "eta",
+        "type": "uint32"
+      },
+      {
+        "internalType": "uint32",
+        "name": "maximum",
+        "type": "uint32"
+      }
+    ],
+    "name": "EtaTooLong",
     "type": "error"
   },
   {
@@ -182,6 +203,11 @@ export const rideAbi = [
   {
     "inputs": [],
     "name": "NothingOwed",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "PassengerCannotAccept",
     "type": "error"
   },
   {
@@ -537,6 +563,11 @@ export const rideAbi = [
         "internalType": "uint256",
         "name": "rideId",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint32",
+        "name": "eta",
+        "type": "uint32"
       }
     ],
     "name": "acceptRide",
@@ -750,6 +781,11 @@ export const rideAbi = [
           {
             "internalType": "uint32",
             "name": "maxRideDuration",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "maxEta",
             "type": "uint32"
           }
         ],
