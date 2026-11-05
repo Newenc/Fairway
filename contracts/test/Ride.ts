@@ -27,7 +27,7 @@ function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
 
 describe("Ride", async function () {
   const { viem, networkHelpers } = await network.create();
-  const [deployer, passenger, driver, arbiter, treasury] = await viem.getWalletClients();
+  const [deployer, passenger, driver, arbiter, treasury, stranger] = await viem.getWalletClients();
 
   // Running example from the issues: fare 20, max waiting fee 7, so 27 locked; fee 2, driver net 18.
   const FARE = 20_000_000n;
@@ -39,6 +39,8 @@ describe("Ride", async function () {
   const ETA = 10 * 60;
   const ACCEPT_WINDOW = 5 * 60;
   const ACCEPTED = 2;
+  const ARRIVED = 3;
+  const CANCELLED = 8;
   const COMMIT = keccak256(stringToHex("pickup secret", { size: 32 }));
 
   async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
@@ -227,8 +229,96 @@ describe("Ride", async function () {
     it.todo("passenger cancels inside freeCancelWindow: full refund, bond back");
     it.todo("passenger cancels after freeCancelWindow: cancelFee to driver");
     it.todo("driver cancels after accepting: refund + bond to passenger");
-    it.todo("anyone triggers driverLate after arriveDeadline: refund + bond to passenger");
-    it.todo("only the driver can markArrived, only before arriveDeadline");
+    async function accepted() {
+      const deployed = await deployFunded();
+      await request(deployed.ride);
+      await accept(deployed.ride);
+      const { arriveDeadline } = await deployed.ride.read.getRide([1n]);
+      return { ...deployed, arriveDeadline: BigInt(arriveDeadline) };
+    }
+
+    it("driver marks arrival before arriveDeadline", async function () {
+      const { ride, arriveDeadline } = await accepted();
+      await networkHelpers.time.setNextBlockTimestamp(arriveDeadline - 1n);
+      await viem.assertions.emitWithArgs(
+        ride.write.markArrived([1n], { account: driver.account }),
+        ride,
+        "DriverArrived",
+        [1n, arriveDeadline - 1n],
+      );
+      const r = await ride.read.getRide([1n]);
+      assert.equal(r.status, ARRIVED);
+      assert.equal(r.arrivedAt, arriveDeadline - 1n);
+    });
+
+    it("only the driver can markArrived", async function () {
+      const { ride } = await accepted();
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.markArrived([1n], { account: passenger.account }),
+        ride,
+        "NotDriver",
+        [getAddress(passenger.account.address)],
+      );
+    });
+
+    it("markArrived at or after arriveDeadline reverts TooLate", async function () {
+      const { ride, arriveDeadline } = await accepted();
+      await networkHelpers.time.setNextBlockTimestamp(arriveDeadline);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.markArrived([1n], { account: driver.account }),
+        ride,
+        "TooLate",
+        [arriveDeadline],
+      );
+    });
+
+    it("markArrived before acceptance reverts WrongStatus", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.markArrived([1n], { account: driver.account }),
+        ride,
+        "WrongStatus",
+        [ACCEPTED, 1],
+      );
+    });
+
+    it("anyone triggers driverLate after arriveDeadline: refund + bond to passenger", async function () {
+      const { ride, arriveDeadline } = await accepted();
+      await networkHelpers.time.setNextBlockTimestamp(arriveDeadline);
+      await viem.assertions.emitWithArgs(
+        ride.write.driverLate([1n], { account: stranger.account }),
+        ride,
+        "RideCancelled",
+        [1n, getAddress(stranger.account.address), 0n, FARE + MAX_WAIT + BOND],
+      );
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT + BOND);
+      assert.equal(await ride.read.owed([driver.account.address]), 0n);
+      assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
+    });
+
+    it("driverLate before arriveDeadline reverts TooEarly", async function () {
+      const { ride, arriveDeadline } = await accepted();
+      await networkHelpers.time.setNextBlockTimestamp(arriveDeadline - 1n);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.driverLate([1n], { account: stranger.account }),
+        ride,
+        "TooEarly",
+        [arriveDeadline],
+      );
+    });
+
+    it("driverLate after the driver arrived reverts WrongStatus", async function () {
+      const { ride, arriveDeadline } = await accepted();
+      await ride.write.markArrived([1n], { account: driver.account });
+      await networkHelpers.time.setNextBlockTimestamp(arriveDeadline);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.driverLate([1n], { account: stranger.account }),
+        ride,
+        "WrongStatus",
+        [ACCEPTED, ARRIVED],
+      );
+    });
   });
 
   describe("pickup", function () {

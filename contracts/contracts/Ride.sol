@@ -204,9 +204,16 @@ contract Ride is ReentrancyGuard {
         emit RideAccepted(rideId, msg.sender, arriveDeadline);
     }
 
+    /// @dev Only the driver's word; inflated waiting time is bounded by maxWaitFee and disputes.
     function markArrived(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Accepted);
+        if (msg.sender != r.driver) revert NotDriver(msg.sender);
+        if (block.timestamp >= r.arriveDeadline) revert TooLate(r.arriveDeadline);
+
+        r.status = Status.Arrived;
+        r.arrivedAt = uint64(block.timestamp);
+        emit DriverArrived(rideId, r.arrivedAt);
     }
 
     function startRide(uint256 rideId, bytes32 pickupSecret) external {
@@ -233,9 +240,16 @@ contract Ride is ReentrancyGuard {
         revert NotImplemented();
     }
 
+    /// @notice The driver missed arriveDeadline: the passenger gets everything back plus the driver's bond.
     function driverLate(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Accepted);
+        if (block.timestamp < r.arriveDeadline) revert TooEarly(r.arriveDeadline);
+
+        uint256 refund = r.fare + r.maxWaitFee + _config.driverBond;
+        r.status = Status.Cancelled;
+        owed[r.passenger] += refund;
+        emit RideCancelled(rideId, msg.sender, 0, refund);
     }
 
     function abandon(uint256 rideId) external {
