@@ -21,12 +21,13 @@ function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
     challengeWindow: 24 * 60 * 60,
     ruleWindow: 72 * 60 * 60,
     maxRideDuration: 3 * 60 * 60,
+    maxEta: 20 * 60,
   };
 }
 
 describe("Ride", async function () {
-  const { viem } = await network.create();
-  const [deployer, passenger, , arbiter, treasury] = await viem.getWalletClients();
+  const { viem, networkHelpers } = await network.create();
+  const [deployer, passenger, driver, arbiter, treasury] = await viem.getWalletClients();
 
   // Running example from the issues: fare 20, max waiting fee 7, so 27 locked; fee 2, driver net 18.
   const FARE = 20_000_000n;
@@ -34,6 +35,10 @@ describe("Ride", async function () {
   const MAX_WAIT = 7_000_000n;
   const ZONE = stringToHex("u09tv", { size: 5 });
   const DISTANCE = 8_000;
+  const BOND = 3_000_000n;
+  const ETA = 10 * 60;
+  const ACCEPT_WINDOW = 5 * 60;
+  const ACCEPTED = 2;
   const COMMIT = keccak256(stringToHex("pickup secret", { size: 32 }));
 
   async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
@@ -49,6 +54,8 @@ describe("Ride", async function () {
     const { usdc, ride } = await deploy();
     await usdc.write.mint([passenger.account.address, 100_000_000n]);
     await usdc.write.approve([ride.address, 100_000_000n], { account: passenger.account });
+    await usdc.write.mint([driver.account.address, 100_000_000n]);
+    await usdc.write.approve([ride.address, 100_000_000n], { account: driver.account });
     return { usdc, ride };
   }
 
@@ -56,6 +63,10 @@ describe("Ride", async function () {
     return ride.write.requestRide([FARE, driverNet, MAX_WAIT, COMMIT, ZONE, DISTANCE], {
       account: passenger.account,
     });
+  }
+
+  function accept(ride: Awaited<ReturnType<typeof deploy>>["ride"], account = driver.account, eta = ETA) {
+    return ride.write.acceptRide([1n, eta], { account });
   }
 
   describe("deployment", function () {
@@ -159,7 +170,60 @@ describe("Ride", async function () {
   });
 
   describe("accept and arrival", function () {
-    it.todo("driver accepts and posts the bond");
+    it("driver accepts and posts the bond", async function () {
+      const { usdc, ride } = await deployFunded();
+      await request(ride);
+      const now = BigInt(await networkHelpers.time.latest()) + 1n;
+      await networkHelpers.time.setNextBlockTimestamp(now);
+      await viem.assertions.emitWithArgs(accept(ride), ride, "RideAccepted", [
+        1n,
+        getAddress(driver.account.address),
+        now + BigInt(ETA),
+      ]);
+      const r = await ride.read.getRide([1n]);
+      assert.equal(r.status, ACCEPTED);
+      assert.equal(r.driver, getAddress(driver.account.address));
+      assert.equal(r.acceptedAt, now);
+      assert.equal(await usdc.read.balanceOf([ride.address]), FARE + MAX_WAIT + BOND);
+    });
+
+    it("the passenger cannot accept their own ride", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await viem.assertions.revertWithCustomError(accept(ride, passenger.account), ride, "PassengerCannotAccept");
+    });
+
+    it("cannot accept after acceptWindow", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      const deadline = BigInt((await ride.read.getRide([1n])).requestedAt) + BigInt(ACCEPT_WINDOW);
+      await networkHelpers.time.setNextBlockTimestamp(deadline);
+      await viem.assertions.revertWithCustomErrorWithArgs(accept(ride), ride, "TooLate", [deadline]);
+    });
+
+    it("rejects an eta above maxEta", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await viem.assertions.revertWithCustomErrorWithArgs(accept(ride, driver.account, 20 * 60 + 1), ride, "EtaTooLong", [
+        20 * 60 + 1,
+        20 * 60,
+      ]);
+    });
+
+    it("a ride can only be accepted once", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      await viem.assertions.revertWithCustomErrorWithArgs(accept(ride, deployer.account), ride, "WrongStatus", [
+        1,
+        ACCEPTED,
+      ]);
+    });
+
+    it("cannot accept a ride that does not exist", async function () {
+      const { ride } = await deployFunded();
+      await viem.assertions.revertWithCustomErrorWithArgs(accept(ride), ride, "WrongStatus", [1, 0]);
+    });
     it.todo("passenger cancels inside freeCancelWindow: full refund, bond back");
     it.todo("passenger cancels after freeCancelWindow: cancelFee to driver");
     it.todo("driver cancels after accepting: refund + bond to passenger");
