@@ -409,6 +409,12 @@ export const rideAbi = [
         "type": "address"
       },
       {
+        "indexed": true,
+        "internalType": "bytes5",
+        "name": "pickupZone",
+        "type": "bytes5"
+      },
+      {
         "indexed": false,
         "internalType": "uint256",
         "name": "fare",
@@ -419,6 +425,18 @@ export const rideAbi = [
         "internalType": "uint256",
         "name": "driverNet",
         "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "maxWaitFee",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint32",
+        "name": "distance",
+        "type": "uint32"
       }
     ],
     "name": "RideRequested",
@@ -801,6 +819,16 @@ export const rideAbi = [
             "type": "bytes32"
           },
           {
+            "internalType": "bytes5",
+            "name": "pickupZone",
+            "type": "bytes5"
+          },
+          {
+            "internalType": "uint32",
+            "name": "distance",
+            "type": "uint32"
+          },
+          {
             "internalType": "uint64",
             "name": "requestedAt",
             "type": "uint64"
@@ -897,6 +925,16 @@ export const rideAbi = [
         "internalType": "bytes32",
         "name": "pickupCommit",
         "type": "bytes32"
+      },
+      {
+        "internalType": "bytes5",
+        "name": "pickupZone",
+        "type": "bytes5"
+      },
+      {
+        "internalType": "uint32",
+        "name": "distance",
+        "type": "uint32"
       }
     ],
     "name": "requestRide",

@@ -60,6 +60,8 @@ contract Ride is ReentrancyGuard {
         uint256 maxWaitFee;
         bytes32 pickupCommit;
         bytes32 traceRoot;
+        bytes5 pickupZone;
+        uint32 distance;
         uint64 requestedAt;
         uint64 acceptedAt;
         uint64 arriveDeadline;
@@ -78,7 +80,16 @@ contract Ride is ReentrancyGuard {
     mapping(uint256 rideId => RideData) private _rides;
     mapping(address account => uint256) public owed;
 
-    event RideRequested(uint256 indexed rideId, address indexed passenger, uint256 fare, uint256 driverNet);
+    /// @dev pickupZone is a 5-character geohash (about 5 km), indexed so drivers can filter by zone.
+    event RideRequested(
+        uint256 indexed rideId,
+        address indexed passenger,
+        bytes5 indexed pickupZone,
+        uint256 fare,
+        uint256 driverNet,
+        uint256 maxWaitFee,
+        uint32 distance
+    );
     event RideAccepted(uint256 indexed rideId, address indexed driver, uint64 arriveDeadline);
     event DriverArrived(uint256 indexed rideId, uint64 arrivedAt);
     event RideStarted(uint256 indexed rideId, uint64 startedAt);
@@ -122,16 +133,34 @@ contract Ride is ReentrancyGuard {
 
     // Passenger
 
-    function requestRide(uint256 fare, uint256 driverNet, uint256 maxWaitFee, bytes32 pickupCommit)
-        external
-        returns (uint256 rideId)
-    {
-        fare;
-        driverNet;
-        maxWaitFee;
-        pickupCommit;
-        rideId;
-        revert NotImplemented();
+    /// @param pickupZone 5-character geohash of the pickup area, never the exact address.
+    /// @param distance Ride distance in metres, shown to drivers before they accept.
+    function requestRide(
+        uint256 fare,
+        uint256 driverNet,
+        uint256 maxWaitFee,
+        bytes32 pickupCommit,
+        bytes5 pickupZone,
+        uint32 distance
+    ) external returns (uint256 rideId) {
+        Config storage c = _config;
+        if (driverNet < c.minDriverNet) revert NetBelowMinimum(driverNet, c.minDriverNet);
+        if (driverNet + _fee(fare) > fare) revert NetAboveFare(driverNet, fare);
+
+        rideId = ++rideCount;
+        RideData storage r = _rides[rideId];
+        r.passenger = msg.sender;
+        r.status = Status.Requested;
+        r.fare = fare;
+        r.driverNet = driverNet;
+        r.maxWaitFee = maxWaitFee;
+        r.pickupCommit = pickupCommit;
+        r.pickupZone = pickupZone;
+        r.distance = distance;
+        r.requestedAt = uint64(block.timestamp);
+
+        token.safeTransferFrom(msg.sender, address(this), fare + maxWaitFee);
+        emit RideRequested(rideId, msg.sender, pickupZone, fare, driverNet, maxWaitFee, distance);
     }
 
     function cancel(uint256 rideId) external {
@@ -212,6 +241,12 @@ contract Ride is ReentrancyGuard {
         rideId;
         driverShareBps;
         revert NotImplemented();
+    }
+
+    // Internal
+
+    function _fee(uint256 fare) private view returns (uint256) {
+        return (fare * _config.feeBps) / 10_000;
     }
 
     // Payouts
