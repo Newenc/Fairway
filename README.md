@@ -32,7 +32,7 @@ npm run deploy:local
 # frontend
 cd ../frontend
 npm install
-cp .env.example .env.local   # fill in VITE_RIDE_ADDRESS and VITE_TOKEN_ADDRESS
+cp .env.example .env.local   # Base Sepolia addresses prefilled; for a local node set 31337 and the local addresses
 npm run abi                  # after every contract change
 npm run dev
 ```
@@ -53,4 +53,4 @@ npm run deploy:base-sepolia
 
 | Network | Ride | Token |
 |---|---|---|
-| Base Sepolia | not deployed yet | USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| Base Sepolia | [`0x5710532e88021e9E2c775ec325902415587c8D1b`](https://sepolia.basescan.org/address/0x5710532e88021e9E2c775ec325902415587c8D1b#code) (block 55015219, verified) | USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
