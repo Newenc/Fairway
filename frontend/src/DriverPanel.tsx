@@ -61,7 +61,7 @@ export function DriverPanel() {
       // Pickup is time-bound. A bounded window avoids an unbounded eth_getLogs
       // query on Base Sepolia's public RPC while covering active requests.
       const block = await publicClient.getBlock();
-      const recentStart = block.number > 10_000n ? block.number - 10_000n : 0n;
+      const recentStart = block.number >= 10_000n ? block.number - 9_999n : 0n;
       const logs = await publicClient.getLogs({
         address: rideAddress,
         event: requestedEvent,
