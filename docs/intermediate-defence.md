@@ -19,7 +19,7 @@ frontend.
 |---|---|---|
 | Testnet contract | `Ride` is deployed and verified at `0x5710532e88021e9E2c775ec325902415587c8D1b` on Base Sepolia. | Public RPC returned deployed bytecode and `rideCount() == 0` during preparation. |
 | Contract logic | `requestRide`, `acceptRide`, `markArrived`, and the permissionless `driverLate` path are exercised by passing tests. | `npm test` in `contracts/`: 22 passing and 19 `todo`. |
-| Pickup logic | `startRide` contains the commit check and waiting-fee calculation. | Its three dedicated tests are still `todo`; do not present it as test-complete. |
+| Pickup logic | `startRide` is not implemented on `origin/main`. | The implementation and tests are proposed in PR #34; they are not part of this snapshot. |
 | Settlement | `withdraw` checks a zero balance in an implemented function. | The payout and reset-after-payment test is still `todo`. |
 | Not implemented | `cancel`, `confirmDropoff`, `dispute`, `claimNoShow`, `claimCompleted`, `expire`, `abandon`, `finalize`, `defaultRule`, and `rule` still revert with `NotImplemented`. | `contracts/contracts/Ride.sol`. |
 | Frontend | The page reads `getConfig` and `rideCount` from the deployed contract and builds successfully. | `frontend/src/App.tsx`. Passenger and driver transaction panels are `TODO`. |
@@ -27,7 +27,7 @@ frontend.
 | Deployment configuration | The live contract has a 10% fee, 9 USDC minimum driver net, 3 USDC driver bond, and the USDC address documented in the README. | The live `arbiter` and `treasury` are both `0x82AD84F84E5dBaF65b328448c61236F0dF209760`; the Safe 2-of-3 is not deployed or configured. |
 | Documentation | Architecture, contract specification, decisions, trust notes, and the decentralisation test exist. | Issue #5 is open: the trust table and decentralisation test are not yet integrated into the README. |
 | Final demo | A placeholder exists. | `DEMO.md` still says it must be written before the final defence. |
-| CI | `npm test`, the contract build, and the frontend production build pass. | Contract `npm run typecheck` fails in `contracts/test/Ride.ts` on untyped contract results and call arguments. CI runs that command, so the current CI definition would fail. |
+| CI | `npm test`, contract build and typecheck, and the frontend production build pass in this checkout. | The passing tests do not exercise the unimplemented transitions. |
 
 Therefore the #29 criterion "at least two working functions and a page that calls
 them" is only partly true: the deployed contract exposes working functions and
@@ -140,8 +140,8 @@ dependencies have merged.
 
 | Target | Order | Open issues and owner | Exit condition |
 |---|---|---|---|
-| Immediate remediation after the intermediate defence | 1 | Fix the existing typecheck failures (all members before adding feature work); finish the in-progress contract work #10 (Newenc) and #12 (haihuac03); close #9 (KomiWolf) and #5 (haihuac03) | CI's existing commands pass, the live contract remains reproducible, and the README contains the trust table, decentralisation test, and addresses. |
-| Sprint 1 carry-over | 2 | #13 (KomiWolf), then #14 (KomiWolf); #15 follows #12 (KomiWolf); #16 follows #10, #11, #12, #13 (haihuac03) | A clean browser can send request, accept, arrive, and pickup transactions with readable allowed/rejected states. |
+| Immediate work after the intermediate defence | 1 | Review and merge #12 (haihuac03, PR #34) and #5 (haihuac03, PR #35); finish #10 (Newenc) and #9 (KomiWolf) | CI's existing commands pass, the live contract remains reproducible, and the README contains the trust table, decentralisation test, and addresses. |
+| Sprint 1 carry-over | 2 | #13 (KomiWolf), then #14 (KomiWolf); #15 follows #12 (KomiWolf); #16 follows #10, #11, #12, #13 and the QR format from #15 (haihuac03) | A clean browser can send request, accept, arrive, and pickup transactions with readable allowed/rejected states. |
 | Sprint 2 | 3 | #17 (KomiWolf), then #18 (KomiWolf), then #19 (Newenc); start #25 (haihuac03) in parallel because it has no dependency | Waiting fee, no-show, normal payout, silent-passenger claim, abandonment, and relay schema are covered by tests. |
 | Sprint 2 | 4 | #20 (KomiWolf) after #14, #17, #18; #21 (haihuac03) after #16-#19; #22 (Newenc) after #18 | Passenger and driver can complete the happy path; balances and event-derived history are visible. |
 | Sprint 3 | 5 | #23 (haihuac03) after #19; #28 (KomiWolf) after #19 and #25; #26 (KomiWolf) after #25 and #16 | A claim can be challenged; GPS evidence can be committed and checked; pickup address/chat works independently of funds. |
@@ -183,7 +183,7 @@ surface by describing the specification as if it were the running application.
 | GPS cannot be captured or verified | Browser permission or #28 fails | Commit `bytes32(0)` until #28 is ready and explain that GPS is evidence, not proof. Remove the trace claim from the final demo rather than fabricate a root. |
 | Base Sepolia RPC, faucet, or sequencer is slow | More than 60 seconds for a receipt during rehearsal | Pre-fund wallets, pre-create any time-dependent ride, use a clean browser, and switch to the prepared local Hardhat deployment. Keep the previously captured explorer links as supporting evidence. |
 | A deadline cannot be shown live | Testnet time or wallet delay | Prepare a ride whose deadline has already passed and trigger one permissionless exit such as `driverLate` or `expire`. The issue #6 checklist explicitly calls for this. |
-| CI remains red | Typecheck or test failure on a merge candidate | Stop feature merges, repair the failing check, and rerun both package builds before the freeze. A red default branch is not an acceptable final runbook input. |
+| CI turns red | Typecheck or test failure on a merge candidate | Stop feature merges, repair the failing check, and rerun both package builds before the freeze. A red default branch is not an acceptable final runbook input. |
 | Scope slips near the freeze | P0/P1 cards still in Backlog at the end of Sprint 3 | Cut #7 first, keep the money path and one bounded dispute path, and freeze #6 inputs with the implemented behavior. |
 | Contract dependency advisories are not triaged | `npm ci` reports advisories | Record the result, identify runtime versus development exposure, update only compatible patches, and rerun the full contract and frontend checks before freezing. |
 | Demo environment differs from rehearsal | Different browser profile, wallet, chain, or deployed block | Use the exact accounts, environment file, deployed address, and block documented by #6. Rehearse twice from a clean profile. |
