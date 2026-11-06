@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { formatUnits, parseAbiItem, parseEventLogs, stringToHex, type Address } from "viem";
+import { formatUnits, parseEventLogs, stringToHex, type Address } from "viem";
 import { useAccount, usePublicClient, useReadContract, useWatchContractEvent } from "wagmi";
 import { CHAIN } from "./lib/wagmi";
-import { DEPLOY_BLOCK, RIDE_ADDRESS, STATUS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
+import { RIDE_ADDRESS, STATUS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
 import { rideAbi } from "./lib/ride.abi";
 import { short } from "./lib/tx";
 import { useTx, type Tx } from "./lib/useTx";
 import { useChainNow } from "./lib/useChainNow";
 import { PLACES, distanceMetres, geohash, parsePlace, quote } from "./lib/fare";
 import { drawPickupSecret, pickupCommit, saveSecret } from "./lib/pickupSecret";
+import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
 import { PickupQr } from "./PickupQr";
-
-const requestedEvent = parseAbiItem(
-  "event RideRequested(uint256 indexed rideId, address indexed passenger, bytes5 indexed pickupZone, uint256 fare, uint256 driverNet, uint256 maxWaitFee, uint32 distance)",
-);
 
 // Completed, Cancelled, Resolved: nothing left to do on the ride itself.
 const FINAL = new Set([7, 8, 9]);
@@ -42,24 +39,9 @@ export function PassengerPanel() {
     const rideAddress = RIDE_ADDRESS;
     let stopped = false;
     (async () => {
-      const latest = await client.getBlockNumber();
-      const recent = latest >= 10_000n ? latest - 9_999n : 0n;
-      const logs = await client.getLogs({
-        address: rideAddress,
-        event: requestedEvent,
-        args: { passenger: address },
-        fromBlock: recent > DEPLOY_BLOCK ? recent : DEPLOY_BLOCK,
-        toBlock: latest,
-      });
-      for (const log of [...logs].reverse()) {
-        const id = log.args.rideId;
-        if (id === undefined) continue;
-        const r = await client.readContract({ ...ride, address: rideAddress, functionName: "getRide", args: [id] });
-        if (!FINAL.has(r.status)) {
-          if (!stopped) setRideId(id);
-          return;
-        }
-      }
+      const rides = await recentRides(client, rideAddress);
+      const mine = rides.find(({ data }) => data.passenger.toLowerCase() === address.toLowerCase() && !FINAL.has(data.status));
+      if (mine && !stopped) setRideId(mine.id);
     })()
       .catch(() => {})
       .finally(() => {
