@@ -17,7 +17,7 @@ frontend.
 
 | Area | Available in this snapshot | Evidence or limit |
 |---|---|---|
-| Testnet contract | `Ride` is deployed and verified at `0x5710532e88021e9E2c775ec325902415587c8D1b` on Base Sepolia. | Public RPC returned deployed bytecode and `rideCount() == 0` during preparation. |
+| Testnet contract | `Ride` is deployed and verified at `0x5710532e88021e9E2c775ec325902415587c8D1b` on Base Sepolia. | Public RPC returned deployed bytecode and `rideCount() == 0` during preparation. This deployment predates #34: its `startRide` still reverts `NotImplemented`. |
 | Contract logic | `requestRide`, `acceptRide`, `markArrived`, `startRide`, and the permissionless `driverLate` path are exercised by passing tests. | `npm test` in `contracts/`: 27 passing and 17 `todo`. |
 | Pickup logic | `startRide` checks the driver, state, and pickup commit, computes waiting time, and moves the ride to `InProgress`. | Five passing tests cover the secret, the free-wait boundary, the waiting fee, the caller, and the required state. |
 | Settlement | `withdraw` checks a zero balance in an implemented function. | The payout and reset-after-payment test is still `todo`. |
@@ -50,7 +50,7 @@ script below without pretending that the tests are the product.
 | 3:15-7:00 | Run `npm test` in `contracts/` and point to the passing `requestRide`, `acceptRide`, `markArrived`, `startRide`, and permissionless `driverLate` cases. | These are the implemented rule boundaries, including rejected ETA and pickup secret, wrong caller, late acceptance, paid and free waiting time, and expired arrival. The waiting-fee cap test remains `todo`. |
 | 7:00-8:15 | Run `npm run build` in `frontend/` or show the already built page. | The read-only client is stable enough to launch; the write screens remain the gap. |
 | 8:15-9:15 | Show the `TODO` panels in `frontend/src/App.tsx` and the `NotImplemented` functions in `Ride.sol`. | The remaining work is visible in code, not hidden behind a mocked screen. |
-| 9:15-10:00 | Give the one-sentence state: deployed contract plus passing core tests through pickup, no merged end-to-end app transaction, completion and disputes next. | Hand over cleanly to design and plan. |
+| 9:15-10:00 | Give the one-sentence state: deployed readable contract, source and tests through pickup, no deployed pickup logic or merged end-to-end app transaction, completion and disputes next. | Hand over cleanly to design and plan. |
 
 Before running this segment, open `DEMO.md` only to confirm that it remains a
 placeholder. Do not use it as a runbook. Use this section for the intermediate
