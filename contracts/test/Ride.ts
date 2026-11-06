@@ -38,6 +38,8 @@ describe("Ride", async function () {
   const BOND = 3_000_000n;
   const ETA = 10 * 60;
   const ACCEPT_WINDOW = 5 * 60;
+  const FREE_CANCEL = 2 * 60;
+  const CANCEL_FEE = 7_200_000n;
   const REQUESTED = 1;
   const ACCEPTED = 2;
   const ARRIVED = 3;
@@ -335,9 +337,70 @@ describe("Ride", async function () {
       const { ride } = await deployFunded();
       await viem.assertions.revertWithCustomErrorWithArgs(accept(ride), ride, "WrongStatus", [1, 0]);
     });
-    it.todo("passenger cancels inside freeCancelWindow: full refund, bond back");
-    it.todo("passenger cancels after freeCancelWindow: cancelFee to driver");
-    it.todo("driver cancels after accepting: refund + bond to passenger");
+    it("passenger cancels inside freeCancelWindow: full refund, bond back", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      await viem.assertions.emitWithArgs(ride.write.cancel([1n], { account: passenger.account }), ride, "RideCancelled", [
+        1n,
+        getAddress(passenger.account.address),
+        BOND,
+        FARE + MAX_WAIT,
+      ]);
+      assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT);
+      assert.equal(await ride.read.owed([driver.account.address]), BOND);
+    });
+
+    it("passenger cancels after freeCancelWindow: cancelFee to driver", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      const { acceptedAt } = await ride.read.getRide([1n]);
+      await networkHelpers.time.setNextBlockTimestamp(BigInt(acceptedAt) + BigInt(FREE_CANCEL));
+      await ride.write.cancel([1n], { account: passenger.account });
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT - CANCEL_FEE);
+      assert.equal(await ride.read.owed([driver.account.address]), CANCEL_FEE + BOND);
+    });
+
+    it("driver cancels after accepting: refund + bond to passenger", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      await viem.assertions.emitWithArgs(ride.write.cancel([1n], { account: driver.account }), ride, "RideCancelled", [
+        1n,
+        getAddress(driver.account.address),
+        0n,
+        FARE + MAX_WAIT + BOND,
+      ]);
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT + BOND);
+      assert.equal(await ride.read.owed([driver.account.address]), 0n);
+    });
+
+    it("a stranger cannot cancel an accepted ride", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.cancel([1n], { account: stranger.account }),
+        ride,
+        "NotPassenger",
+        [getAddress(stranger.account.address)],
+      );
+    });
+
+    it("an arrived ride cannot be cancelled", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      await ride.write.markArrived([1n], { account: driver.account });
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.cancel([1n], { account: passenger.account }),
+        ride,
+        "WrongStatus",
+        [REQUESTED, ARRIVED],
+      );
+    });
     async function accepted() {
       const deployed = await deployFunded();
       await request(deployed.ride);
