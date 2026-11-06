@@ -81,4 +81,4 @@ npm run deploy:base-sepolia
 
 | Network | Ride | Token |
 | --- | --- | --- |
-| Base Sepolia | [`0x45b2483142DCe7421E693193C26EAE2FaDf26beC`](https://sepolia.basescan.org/address/0x45b2483142DCe7421E693193C26EAE2FaDf26beC#code) (block 55399738, verified) | USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| Base Sepolia | [`0x4e9a3a44236eD8Fe5A641572977471a348EcC57a`](https://sepolia.basescan.org/address/0x4e9a3a44236eD8Fe5A641572977471a348EcC57a#code) (block 55408466, verified) | USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
