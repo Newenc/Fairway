@@ -22,7 +22,7 @@ and the ride starts. Completion and disputes are not implemented yet.
 | Not implemented | `confirmDropoff`, `dispute`, `claimNoShow`, `claimCompleted`, `abandon`, `finalize`, `defaultRule`, and `rule` still revert with `NotImplemented`. | `contracts/contracts/Ride.sol`. |
 | Frontend | Passenger panel (order, cancel, pickup QR, withdraw) and driver panel (accept, arrive, scan, cancel) send real transactions with readable errors. | `frontend/src/PassengerPanel.tsx`, `frontend/src/DriverPanel.tsx`. |
 | Wallets and relay | Wallet connection and superseded-chain detection exist. Supabase is only shown as configured or not configured. | No pickup address or chat relay yet (#25, #26). |
-| Deployment configuration | The live contract has a 10% fee, 9 USDC minimum driver net, 3 USDC driver bond, and the USDC address documented in the README. | The live `arbiter` and `treasury` are both `0x82AD84F84E5dBaF65b328448c61236F0dF209760`; the Safe 2-of-3 is not deployed or configured. |
+| Deployment configuration | The live contract has a 10% fee and demo amounts divided by 100 (0.09 USDC minimum driver net, 0.03 USDC driver bond), and the USDC address documented in the README. | The live `arbiter` and `treasury` are both `0x82AD84F84E5dBaF65b328448c61236F0dF209760`; the Safe 2-of-3 is not deployed or configured. |
 | Documentation | Architecture, contract specification, decisions, trust notes, and the decentralisation test exist. | Issue #5 is closed after PR #35; its roles and trust table, decentralisation test, and addresses are in the README on `origin/main`. |
 | Final demo | A placeholder exists. | `DEMO.md` still says it must be written before the final defence. |
 | CI | Contract tests, typecheck and frontend build pass on `main`. | 40 passing and 12 `todo`. The tests do not exercise the unimplemented transitions. |
@@ -42,7 +42,7 @@ on the contract. One short terminal segment at the end.
 ### Before 14:00
 
 - [ ] `frontend/.env.local` matches `.env.example` (address `0x45b2...6beC`, block 55399738); `npm run dev` is running.
-- [ ] Passenger and driver are two different accounts, each with Base Sepolia ETH for gas and USDC from faucet.circle.com (passenger at least 30, driver at least 5).
+- [ ] Passenger and driver are two different accounts, each with Base Sepolia ETH for gas and USDC from faucet.circle.com (about 1 USDC each is plenty: amounts are divided by 100 on the testnet).
 - [ ] Ride B is prepared: accepted more than 1 minute ago (testnet `freeCancelWindow`), to show the paid cancellation. Accept it within 2 minutes of the request (testnet `acceptWindow`).
 - [ ] One full rehearsal of the sequence below on the testnet, then a fresh ride state.
 - [ ] Fallback ready: `npm run node` and `npm run deploy:local -- --reset` in `contracts/`, `.env.local` with `VITE_CHAIN_ID=31337`.
@@ -54,12 +54,12 @@ on the contract. One short terminal segment at the end.
 | 0:00-0:30 | | State the scope: request to pickup works live; completion and disputes do not exist yet. | Set expectations before showing anything. |
 | 0:30-1:15 | Basescan | Show the verified `Ride` and its read tab (`getConfig`). | The rules are public code nobody can change after deployment. |
 | 1:15-2:45 | Passenger | Pick pickup and destination, read the quote (fare, max waiting fee, total locked, driver net, public data), Order: approve then `requestRide`. | Funds go to the contract, not to us. Only a 5-character zone and the distance go public, never the address. |
-| 2:45-3:45 | Driver | The request appears with zone, distance and net. Accept within 2 minutes (testnet `acceptWindow`), ETA at most 5 minutes: bond approval then `acceptRide`. | Refusing is free; accepting locks a 3 USDC bond. |
+| 2:45-3:45 | Driver | The request appears with zone, distance and net. Accept within 2 minutes (testnet `acceptWindow`), ETA at most 5 minutes: bond approval then `acceptRide`. | Refusing is free; accepting locks a bond (3 USDC in production, 0.03 on the testnet). |
 | 3:45-4:15 | Passenger | Status turns `Accepted` without reload; show the free-cancel countdown and the arrival deadline. | Every state comes from contract events, no server. |
 | 4:15-4:45 | Driver | "I'm here": `markArrived`. The passenger window shows the QR code. | Arriving after the promised deadline is impossible; anyone could then trigger `driverLate`. |
 | 4:45-5:30 | Driver | Paste a wrong secret: the transaction is refused with a readable sentence, no wallet popup. | The contract checks the hash commit; a guessed value fails. |
 | 5:30-6:30 | Driver | Scan the passenger's QR (or paste it): `startRide`, status `InProgress`, waiting fee shown. | Pickup proves the passenger was met, with a 32-byte secret instead of a PIN. |
-| 6:30-7:45 | Passenger | On prepared ride B, cancel after the free window: 7.20 USDC to the driver, the rest back. Click Withdraw. | Pull payments: the contract credits balances, each person withdraws. |
+| 6:30-7:45 | Passenger | On prepared ride B, cancel after the free window: the cancel fee (7.20 USDC in production, 0.072 on the testnet) to the driver, the rest back. Click Withdraw. | Pull payments: the contract credits balances, each person withdraws. |
 | 7:45-8:45 | Terminal | `npm test` in `contracts/`: 40 passing, 12 `todo`. | Each rule boundary is tested; the `todo` list is the remaining work. |
 | 8:45-10:00 | | Open `Ride.sol` on the `NotImplemented` functions and name their issues. | Completion (#17-#19), disputes (#23, #24), relay (#25). |
 

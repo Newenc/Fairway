@@ -1,5 +1,10 @@
 {
   "RideModule": {
+    "minDriverNet": 90000,
+    "driverBond": 30000,
+    "disputeBond": 20000,
+    "cancelFee": 72000,
+    "waitFeePerMinute": 7000,
     "acceptWindow": 120,
     "freeCancelWindow": 60,
     "freeWait": 60,
