@@ -16,7 +16,8 @@ import { PickupQr } from "./PickupQr";
 // Completed, Cancelled, Resolved: nothing left to do on the ride itself.
 const FINAL = new Set([7, 8, 9]);
 
-const usdc = (amount: bigint) => `${Number(formatUnits(amount, 6)).toFixed(2)} USDC`;
+const usdc = (amount: bigint) =>
+  `${Number(formatUnits(amount, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC`;
 const clock = (seconds: bigint) =>
   new Date(Number(seconds) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const countdown = (seconds: bigint) => {

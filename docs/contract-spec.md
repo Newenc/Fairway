@@ -9,11 +9,11 @@ Set once in the constructor, no setter. Amounts in USDC (6 decimals), durations 
 | Parameter | Real value | Demo value | Source |
 |---|---|---|---|
 | `feeBps` | 1000 (10%) | same | capped by `MAX_FEE_BPS` = 1500 |
-| `minDriverNet` | 9 USDC | same | French minimum net per ride (ARPE 2024) |
-| `driverBond` | 3 USDC | same | design choice |
-| `disputeBond` | 2 USDC | same | design choice |
-| `cancelFee` | 7.20 USDC | same | Uber France |
-| `waitFeePerMinute` | 0.70 USDC | same | Uber France |
+| `minDriverNet` | 9 USDC | 0.09 USDC | French minimum net per ride (ARPE 2024) |
+| `driverBond` | 3 USDC | 0.03 USDC | design choice |
+| `disputeBond` | 2 USDC | 0.02 USDC | design choice |
+| `cancelFee` | 7.20 USDC | 0.072 USDC | Uber France |
+| `waitFeePerMinute` | 0.70 USDC | 0.007 USDC | Uber France |
 | `acceptWindow` | 5 min | 2 min | design choice |
 | `freeCancelWindow` | 2 min | 1 min | Uber France |
 | `freeWait` | 2 min | 1 min | Uber France |

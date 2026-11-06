@@ -79,13 +79,16 @@ export function geohash(lat: number, lng: number, precision = 5): string {
   return hash;
 }
 
-// Prices in USDC units (6 decimals).
-export const PRICING = {
-  base: 2_500_000n, // 2.50 USDC pickup charge
-  perKm: 1_200_000n, // 1.20 USDC per km
-  step: 100_000n, // fares are rounded up to 0.10 USDC
-  waitMinutes: 10n, // the passenger pre-pays up to 10 minutes of waiting, refunded if unused
-};
+// Prices scale with the contract's minDriverNet, so a testnet deployment with
+// smaller amounts gets matching quotes. With the real 9 USDC minimum:
+// 2.50 USDC pickup charge, 1.20 USDC per km, fares rounded up to 0.10 USDC.
+const pricing = (minDriverNet: bigint) => ({
+  base: (minDriverNet * 5n) / 18n,
+  perKm: (minDriverNet * 2n) / 15n,
+  step: minDriverNet / 90n || 1n,
+});
+// The passenger pre-pays up to 10 minutes of waiting, refunded if unused.
+const WAIT_MINUTES = 10n;
 
 export interface FareConfig {
   feeBps: number;
@@ -109,8 +112,9 @@ const roundUp = (value: bigint, step: bigint) => ((value + step - 1n) / step) * 
  */
 export function quote(distance: number, config: FareConfig): Quote {
   const fee = (fare: bigint) => (fare * BigInt(config.feeBps)) / 10_000n;
-  let fare = roundUp(PRICING.base + (PRICING.perKm * BigInt(distance)) / 1000n, PRICING.step);
-  while (fare - fee(fare) < config.minDriverNet) fare += PRICING.step;
-  const maxWaitFee = config.waitFeePerMinute * PRICING.waitMinutes;
+  const price = pricing(config.minDriverNet);
+  let fare = roundUp(price.base + (price.perKm * BigInt(distance)) / 1000n, price.step);
+  while (fare - fee(fare) < config.minDriverNet) fare += price.step;
+  const maxWaitFee = config.waitFeePerMinute * WAIT_MINUTES;
   return { fare, fee: fee(fare), driverNet: fare - fee(fare), maxWaitFee, total: fare + maxWaitFee };
 }
