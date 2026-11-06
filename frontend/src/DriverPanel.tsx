@@ -168,7 +168,7 @@ export function DriverPanel() {
 
   async function startRide(id: bigint, value: string) {
     if (!/^0x[0-9a-fA-F]{64}$/.test(value)) return;
-    await send("Start ride", () => writeContractAsync({ ...ride, address: RIDE_ADDRESS ?? zeroAddress, functionName: "startRide", args: [id, value as Hex] }));
+    await send("Start ride", () => writeContractAsync({ ...ride, address: RIDE_ADDRESS ?? zeroAddress, functionName: "startRide", args: [id, value as Hex] }), address);
   }
 
   return (
@@ -197,7 +197,7 @@ export function DriverPanel() {
       <ul className="ride-list">
         {mine.map((item) => <li key={item.id.toString()}>
           <strong>Ride #{item.id.toString()}</strong> · {item.status === 2 ? "Accepted" : "Arrived"} · zone {item.zone}
-          {item.status === 2 && <button type="button" disabled={!canAct || BigInt(chainNow) >= item.arriveDeadline} onClick={() => void send("Mark arrived", () => writeContractAsync({ ...ride, address: RIDE_ADDRESS ?? zeroAddress, functionName: "markArrived", args: [item.id] }))}>I'm here</button>}
+          {item.status === 2 && <button type="button" disabled={!canAct || BigInt(chainNow) >= item.arriveDeadline} onClick={() => void send("Mark arrived", () => writeContractAsync({ ...ride, address: RIDE_ADDRESS ?? zeroAddress, functionName: "markArrived", args: [item.id] }), address)}>I'm here</button>}
           {item.status === 3 && <>
             <SecretScanner disabled={!canAct} onSecret={(value) => {
               setSecrets((current) => ({ ...current, [item.id.toString()]: value }));
