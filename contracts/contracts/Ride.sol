@@ -167,10 +167,11 @@ contract Ride is ReentrancyGuard {
         emit RideRequested(rideId, msg.sender, pickupZone, fare, driverNet, maxWaitFee, distance);
     }
 
-    /// @notice Before acceptance the passenger gets everything back. Cancelling after acceptance is #10.
+    /// @notice Before acceptance the passenger gets everything back. After acceptance see _cancelAccepted.
     function cancel(uint256 rideId) external {
         RideData storage r = _rides[rideId];
         if (r.status == Status.Requested) return _cancelRequested(rideId, r);
+        if (r.status == Status.Accepted) return _cancelAccepted(rideId, r);
         revert WrongStatus(Status.Requested, r.status);
     }
 
@@ -300,6 +301,29 @@ contract Ride is ReentrancyGuard {
     function _cancelRequested(uint256 rideId, RideData storage r) private {
         if (msg.sender != r.passenger) revert NotPassenger(msg.sender);
         _refundRequested(rideId, r);
+    }
+
+    /// @dev Passenger: free within freeCancelWindow, then cancelFee to the driver; bond back either way.
+    /// Driver: the passenger gets everything back plus the bond.
+    function _cancelAccepted(uint256 rideId, RideData storage r) private {
+        Config storage c = _config;
+        uint256 locked = r.fare + r.maxWaitFee;
+        uint256 toDriver;
+        uint256 refund;
+        if (msg.sender == r.driver) {
+            refund = locked + c.driverBond;
+        } else if (msg.sender == r.passenger) {
+            uint256 fee = block.timestamp < r.acceptedAt + c.freeCancelWindow ? 0 : c.cancelFee;
+            if (fee > locked) fee = locked;
+            refund = locked - fee;
+            toDriver = fee + c.driverBond;
+            owed[r.driver] += toDriver;
+        } else {
+            revert NotPassenger(msg.sender);
+        }
+        r.status = Status.Cancelled;
+        owed[r.passenger] += refund;
+        emit RideCancelled(rideId, msg.sender, toDriver, refund);
     }
 
     /// @dev Nothing was locked but the passenger's fare + maxWaitFee: all of it goes back.
