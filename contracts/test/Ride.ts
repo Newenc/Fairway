@@ -38,6 +38,7 @@ describe("Ride", async function () {
   const BOND = 3_000_000n;
   const ETA = 10 * 60;
   const ACCEPT_WINDOW = 5 * 60;
+  const REQUESTED = 1;
   const ACCEPTED = 2;
   const ARRIVED = 3;
   const IN_PROGRESS = 4;
@@ -170,8 +171,113 @@ describe("Ride", async function () {
       await assert.rejects(request(ride), /ERC20InsufficientAllowance/);
     });
 
-    it.todo("passenger can cancel for a full refund before acceptance");
-    it.todo("anyone can expire an unaccepted ride after acceptWindow");
+    it("passenger can cancel for a full refund before acceptance", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+
+      await viem.assertions.emitWithArgs(
+        ride.write.cancel([1n], { account: passenger.account }),
+        ride,
+        "RideCancelled",
+        [1n, getAddress(passenger.account.address), 0n, FARE + MAX_WAIT],
+      );
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT);
+      assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
+    });
+
+    it("only the passenger can cancel before acceptance", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.cancel([1n], { account: stranger.account }),
+        ride,
+        "NotPassenger",
+        [getAddress(stranger.account.address)],
+      );
+    });
+
+    it("a cancelled ride cannot be cancelled again", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await ride.write.cancel([1n], { account: passenger.account });
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.cancel([1n], { account: passenger.account }),
+        ride,
+        "WrongStatus",
+        [REQUESTED, CANCELLED],
+      );
+    });
+
+    it("the passenger withdraws the refund after cancelling", async function () {
+      const { usdc, ride } = await deployFunded();
+      await request(ride);
+      await ride.write.cancel([1n], { account: passenger.account });
+
+      await ride.write.withdraw({ account: passenger.account });
+
+      assert.equal(await usdc.read.balanceOf([passenger.account.address]), 100_000_000n);
+      assert.equal(await usdc.read.balanceOf([ride.address]), 0n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 0n);
+    });
+
+    it("anyone can expire an unaccepted ride after acceptWindow", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      const { requestedAt } = await ride.read.getRide([1n]);
+      await networkHelpers.time.setNextBlockTimestamp(BigInt(requestedAt) + BigInt(ACCEPT_WINDOW));
+
+      await viem.assertions.emitWithArgs(
+        ride.write.expire([1n], { account: stranger.account }),
+        ride,
+        "RideCancelled",
+        [1n, getAddress(stranger.account.address), 0n, FARE + MAX_WAIT],
+      );
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT);
+      assert.equal(await ride.read.owed([stranger.account.address]), 0n);
+      assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
+    });
+
+    it("expire one second before the window ends reverts TooEarly", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      const { requestedAt } = await ride.read.getRide([1n]);
+      const deadline = BigInt(requestedAt) + BigInt(ACCEPT_WINDOW);
+      await networkHelpers.time.setNextBlockTimestamp(deadline - 1n);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.expire([1n], { account: stranger.account }),
+        ride,
+        "TooEarly",
+        [deadline],
+      );
+    });
+
+    it("an accepted ride cannot expire", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      const { requestedAt } = await ride.read.getRide([1n]);
+      await networkHelpers.time.setNextBlockTimestamp(BigInt(requestedAt) + BigInt(ACCEPT_WINDOW));
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.expire([1n], { account: stranger.account }),
+        ride,
+        "WrongStatus",
+        [REQUESTED, ACCEPTED],
+      );
+    });
+
+    it("an expired ride can no longer be accepted", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      const { requestedAt } = await ride.read.getRide([1n]);
+      await networkHelpers.time.setNextBlockTimestamp(BigInt(requestedAt) + BigInt(ACCEPT_WINDOW));
+      await ride.write.expire([1n], { account: stranger.account });
+
+      await viem.assertions.revertWithCustomErrorWithArgs(accept(ride), ride, "WrongStatus", [REQUESTED, CANCELLED]);
+    });
   });
 
   describe("accept and arrival", function () {

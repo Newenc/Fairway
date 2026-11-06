@@ -167,9 +167,11 @@ contract Ride is ReentrancyGuard {
         emit RideRequested(rideId, msg.sender, pickupZone, fare, driverNet, maxWaitFee, distance);
     }
 
+    /// @notice Before acceptance the passenger gets everything back. Cancelling after acceptance is #10.
     function cancel(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        if (r.status == Status.Requested) return _cancelRequested(rideId, r);
+        revert WrongStatus(Status.Requested, r.status);
     }
 
     function confirmDropoff(uint256 rideId) external {
@@ -248,9 +250,14 @@ contract Ride is ReentrancyGuard {
 
     // Anyone, once a deadline has passed
 
+    /// @notice No driver accepted within acceptWindow: anyone can close the ride, the passenger gets everything back.
     function expire(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Requested);
+        uint64 deadline = r.requestedAt + _config.acceptWindow;
+        if (block.timestamp < deadline) revert TooEarly(deadline);
+
+        _refundRequested(rideId, r);
     }
 
     /// @notice The driver missed arriveDeadline: the passenger gets everything back plus the driver's bond.
@@ -289,6 +296,19 @@ contract Ride is ReentrancyGuard {
     }
 
     // Internal
+
+    function _cancelRequested(uint256 rideId, RideData storage r) private {
+        if (msg.sender != r.passenger) revert NotPassenger(msg.sender);
+        _refundRequested(rideId, r);
+    }
+
+    /// @dev Nothing was locked but the passenger's fare + maxWaitFee: all of it goes back.
+    function _refundRequested(uint256 rideId, RideData storage r) private {
+        uint256 refund = r.fare + r.maxWaitFee;
+        r.status = Status.Cancelled;
+        owed[r.passenger] += refund;
+        emit RideCancelled(rideId, msg.sender, 0, refund);
+    }
 
     function _requireStatus(RideData storage r, Status expected) private view {
         if (r.status != expected) revert WrongStatus(expected, r.status);
