@@ -141,8 +141,8 @@ dependencies have merged.
 
 | Target | Order | Open issues and owner | Exit condition |
 |---|---|---|---|
-| Immediate work after the intermediate defence | 1 | Review and merge #12 (haihuac03, PR #34) and #5 (haihuac03, PR #35); finish #10 (Newenc) and #9 (KomiWolf) | CI's existing commands pass, the live contract remains reproducible, and the README contains the trust table, decentralisation test, and addresses. |
-| Sprint 1 carry-over | 2 | #13 (KomiWolf), then #14 (KomiWolf); #15 follows #12 (KomiWolf); #16 follows #10, #11, #12, #13 and the QR format from #15 (haihuac03) | A clean browser can send request, accept, arrive, and pickup transactions with readable allowed/rejected states. |
+| Immediate work after the intermediate defence | 1 | Merge #5 (haihuac03, PR #35 approved and open); finish #10 (Newenc) and #9 (KomiWolf); keep #16 (haihuac03) in draft PR #37 until its prerequisites are complete | CI's existing commands pass, the live contract remains reproducible, and the README contains the trust table, decentralisation test, and addresses. |
+| Sprint 1 carry-over | 2 | #13 (KomiWolf), then #14 (KomiWolf); #15 can proceed now that #12 is merged (KomiWolf); #16 follows #10, #11, #12 (done), #13 and the QR format from #15 (haihuac03) | A clean browser can send request, accept, arrive, and pickup transactions with readable allowed/rejected states. |
 | Sprint 2 | 3 | #17 (KomiWolf), then #18 (KomiWolf), then #19 (Newenc); start #25 (haihuac03) in parallel because it has no dependency | Waiting fee, no-show, normal payout, silent-passenger claim, abandonment, and relay schema are covered by tests. |
 | Sprint 2 | 4 | #20 (KomiWolf) after #14, #17, #18; #21 (haihuac03) after #16-#19; #22 (Newenc) after #18 | Passenger and driver can complete the happy path; balances and event-derived history are visible. |
 | Sprint 3 | 5 | #23 (haihuac03) after #19; #28 (KomiWolf) after #19 and #25; #26 (KomiWolf) after #25 and #16 | A claim can be challenged; GPS evidence can be committed and checked; pickup address/chat works independently of funds. |
@@ -151,11 +151,11 @@ dependencies have merged.
 | Freeze | 8 | All slice owners review the dependency graph; #6 remains for the final week | Frozen commit, frozen addresses, green required checks, and no unresolved P0/P1 defect. |
 | Sprint 4, 2026-11-21 to 2026-11-27 | 9 | #6 (Newenc, haihuac03, KomiWolf) | `DEMO.md` is exact, two testnet rehearsals pass from clean profiles, wallets and USDC are pre-funded, one expired-deadline ride is prepared, and a local-node runbook is ready. |
 
-The contract critical path is
-`#12 -> #17 -> #18 -> #19 -> #23 -> #24 -> #27`. The UI path is
-`#13 -> #14/#16 -> #20/#21 -> #27`. The relay path is
-`#25 -> #26/#28`. Work that does not reduce the risk in those paths, especially
-#7, must not delay the freeze.
+The contract critical path is now
+`#17 -> #18 -> #19 -> #23 -> #24 -> #27`; #12 merged in `4fb23cc` and no longer
+blocks it. The UI path is `#13 -> #14/#16 -> #20/#21 -> #27`, with #16 still in
+draft PR #37. The relay path is `#25 -> #26/#28`. Work that does not reduce the
+risk in those paths, especially #7, must not delay the freeze.
 
 ## 10 minutes: jury feedback
 
@@ -177,7 +177,7 @@ surface by describing the specification as if it were the running application.
 
 | Risk | Early warning | Fallback |
 |---|---|---|
-| No transactional UI exists at the defence | `#13`, `#14`, or `#16` remains open | Present the honest read-only UI plus local contract tests, then make the write UI the first post-defence priority. Never describe a test as a completed user flow. |
+| No transactional UI exists at the defence | `#13` or `#14` remains open, and #16 remains in draft PR #37 | Present the honest read-only UI plus local contract tests, then make the write UI the first post-defence priority. Never describe a test or a draft PR as a completed user flow. |
 | A contract change lands after the frontend ABI is generated | A related PR touches `Ride.sol` or events | Regenerate with `npm run abi` in `frontend/`, rebuild, and rerun the affected tests before merging. Freeze ABI changes at the same time as contract changes. |
 | Safe or dispute work misses Sprint 3 | #23 is not merged by the start of #24 | Finish #23 and the default-rule test first; if the Safe cannot be executed in time, demo the default ruling and disclose that Safe execution remains open. Do not describe the deployer as an independent arbiter. |
 | Supabase relay is unavailable or RLS is incomplete | #25 acceptance checks fail | Use the contract and pickup secret without the relay, exchange the address manually for the demo, and state that address/chat availability is degraded. Funded rides still reach deadlines. |
