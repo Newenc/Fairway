@@ -4,6 +4,7 @@ import { CHAIN } from "./lib/wagmi";
 import { RIDE_ADDRESS, ride } from "./lib/ride";
 import { supabase } from "./lib/supabase";
 import { EXPLORER, short } from "./lib/tx";
+import { DriverPanel } from "./DriverPanel";
 
 function Wallet() {
   const { address, chainId } = useAccount();
@@ -63,10 +64,7 @@ export default function App() {
         <p>TODO: request a ride, cancel, confirm dropoff, dispute.</p>
       </section>
 
-      <section>
-        <h2>Driver</h2>
-        <p>TODO: open requests, accept, arrived, start with pickup secret, claim.</p>
-      </section>
+      <DriverPanel />
     </main>
   );
 }
