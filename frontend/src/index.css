@@ -57,3 +57,34 @@ input { max-width: 100%; padding: 0.35rem; }
 .scanner { margin-top: 0.5rem; }
 .scanner-video { display: block; width: min(100%, 22rem); margin: 0.5rem 0; }
 .hidden { display: none; }
+
+/* Transaction status (TxStatus) */
+.tx { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.5rem 0.75rem; border-radius: 6px; background: #f1f5f9; }
+.tx-wait { background: #eff6ff; color: #1e3a8a; }
+.tx-ok { background: #f0fdf4; color: #166534; }
+.tx-bad { background: #fef2f2; color: #b91c1c; }
+.spinner { width: 0.9rem; height: 0.9rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+/* Passenger */
+.order label { display: block; margin: 0.75rem 0 0.25rem; font-weight: 600; }
+.order input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.25rem; font: inherit; font-weight: 400; }
+.order .row { display: flex; gap: 0.5rem; align-items: center; }
+.order .row input { flex: 1; min-width: 0; }
+.order .row button { margin: 0.25rem 0 0; white-space: nowrap; }
+.quote { margin: 1rem 0; }
+.quote small { display: block; color: #64748b; }
+.hint { color: #475569; font-size: 0.9rem; margin: 0.25rem 0; }
+.hint.bad { color: #b91c1c; }
+button.primary { background: #1d4ed8; color: #fff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 0.55rem 1rem; font: inherit; font-weight: 600; margin: 0.75rem 0 0; }
+.badge { font-size: 0.8rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; background: #e2e8f0; vertical-align: middle; }
+.badge-requested, .badge-accepted { background: #fef3c7; color: #92400e; }
+.badge-arrived, .badge-inprogress { background: #dbeafe; color: #1e3a8a; }
+.badge-completed { background: #dcfce7; color: #166534; }
+.badge-cancelled { background: #f1f5f9; color: #475569; }
+.refund { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #e2e8f0; }
+.pickup-qr { margin: 0.75rem 0; }
+.pickup-qr img { display: block; max-width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+.secret-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.secret { overflow-wrap: anywhere; font-size: 0.8rem; background: #f1f5f9; padding: 0.25rem 0.4rem; border-radius: 4px; }

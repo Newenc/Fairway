@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useAccount, useConnect, useDisconnect, useReadContract } from "wagmi";
 import { formatUnits } from "viem";
 import { CHAIN } from "./lib/wagmi";
@@ -5,6 +6,7 @@ import { RIDE_ADDRESS, ride } from "./lib/ride";
 import { supabase } from "./lib/supabase";
 import { EXPLORER, short } from "./lib/tx";
 import { DriverPanel } from "./DriverPanel";
+import { PassengerPanel } from "./PassengerPanel";
 
 function Wallet() {
   const { address, chainId } = useAccount();
@@ -45,7 +47,11 @@ function ContractInfo() {
   );
 }
 
-function DriverFeature() {
+/**
+ * Ride panels read getRide, whose layout changed with the waiting fee. An older
+ * deployment would make every read fail, so the panels wait for a compatible one.
+ */
+function RideFeature({ title, children }: { title: string; children: ReactNode }) {
   const compatibility = useReadContract({
     ...ride,
     functionName: "getRide",
@@ -53,10 +59,10 @@ function DriverFeature() {
     query: { enabled: !!RIDE_ADDRESS, retry: false },
   });
 
-  if (!RIDE_ADDRESS) return <section><h2>Driver</h2><p>Set VITE_RIDE_ADDRESS to use driver pickup.</p></section>;
-  if (compatibility.isPending) return <section><h2>Driver</h2><p>Checking the deployed contract...</p></section>;
-  if (compatibility.error) return <section><h2>Driver</h2><p className="bad">Driver pickup is unavailable at this address. Verify that the deployed Ride contract includes the updated ride data and startRide before trying again.</p></section>;
-  return <DriverPanel />;
+  if (!RIDE_ADDRESS) return <section><h2>{title}</h2><p>Set VITE_RIDE_ADDRESS in .env.local.</p></section>;
+  if (compatibility.isPending) return <section><h2>{title}</h2><p>Checking the deployed contract...</p></section>;
+  if (compatibility.error) return <section><h2>{title}</h2><p className="bad">The Ride contract at this address is an older version. Redeploy it and update VITE_RIDE_ADDRESS.</p></section>;
+  return children;
 }
 
 export default function App() {
@@ -73,12 +79,13 @@ export default function App() {
         <p>Relay: {supabase ? "configured" : "not configured"}</p>
       </section>
 
-      <section>
-        <h2>Passenger</h2>
-        <p>TODO: request a ride, cancel, confirm dropoff, dispute.</p>
-      </section>
+      <RideFeature title="Passenger">
+        <PassengerPanel />
+      </RideFeature>
 
-      <DriverFeature />
+      <RideFeature title="Driver">
+        <DriverPanel />
+      </RideFeature>
     </main>
   );
 }
