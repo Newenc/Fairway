@@ -15,7 +15,7 @@ and the ride starts. Completion and disputes are not implemented yet.
 
 | Area | Available in this snapshot | Evidence or limit |
 |---|---|---|
-| Testnet contract | `Ride` is deployed and verified at `0x45b2483142DCe7421E693193C26EAE2FaDf26beC` on Base Sepolia (block 55399738). | Redeployed after #39, so it includes `startRide`, `cancel` and `expire`. |
+| Testnet contract | `Ride` is deployed and verified at `0x4e9a3a44236eD8Fe5A641572977471a348EcC57a` on Base Sepolia (block 55408466). | Redeployed after #39, so it includes `startRide`, `cancel` and `expire`. |
 | Contract logic | `requestRide`, `cancel` (before and after acceptance), `expire`, `acceptRide`, `markArrived`, `startRide` and `driverLate` are exercised by passing tests. | `npm test` in `contracts/`: 40 passing and 12 `todo`. |
 | Pickup logic | `startRide` checks the driver, state, and pickup commit, computes waiting time, and moves the ride to `InProgress`. | Five passing tests cover the secret, the free-wait boundary, the waiting fee, the caller, and the required state. |
 | Settlement | `withdraw` checks a zero balance in an implemented function. | The payout and reset-after-payment test is still `todo`. |
@@ -41,7 +41,7 @@ on the contract. One short terminal segment at the end.
 
 ### Before 14:00
 
-- [ ] `frontend/.env.local` matches `.env.example` (address `0x45b2...6beC`, block 55399738); `npm run dev` is running.
+- [ ] `frontend/.env.local` matches `.env.example` (address `0x4e9a...C57a`, block 55408466); `npm run dev` is running.
 - [ ] Passenger and driver are two different accounts, each with Base Sepolia ETH for gas and USDC from faucet.circle.com (about 1 USDC each is plenty: amounts are divided by 100 on the testnet).
 - [ ] Ride B is prepared: accepted more than 1 minute ago (testnet `freeCancelWindow`), to show the paid cancellation. Accept it within 2 minutes of the request (testnet `acceptWindow`).
 - [ ] One full rehearsal of the sequence below on the testnet, then a fresh ride state.
