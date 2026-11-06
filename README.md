@@ -6,7 +6,9 @@ The passenger locks the fare in USDC. The driver starts the ride only with the p
 
 Epitech G-ING-910 project. Status: ride creation, acceptance, arrival, pickup and late-driver timeout paths are implemented in source, while completion and dispute settlement remain in progress. The deployed Base Sepolia contract predates the pickup implementation.
 
-## Roles and trust
+## Roles and trust (target system)
+
+This table describes the intended complete lifecycle; the implementation status above identifies what is already available.
 
 | Role | Can | Failure or abuse | If it disappears |
 | --- | --- | --- | --- |
@@ -14,7 +16,7 @@ Epitech G-ING-910 project. Status: ride creation, acceptance, arrival, pickup an
 | Driver | Accept and post a bond; mark arrival; start with the pickup secret; claim a no-show or completion; withdraw. | Cannot start without the matching secret, or receive payment without confirmation or an unchallenged claim; a late or losing driver's bond is at risk. | The passenger can cancel, and a late or unfinished ride can be timed out so its escrow is returned. |
 | Arbiter | Rule only a disputed ride by selecting the driver's share before the rule window closes. | Cannot access other rides or change the deployment configuration; a ruling is limited to the disputed pot and bonds. | After the rule window, anyone can apply the default 50/50 ruling. |
 | Treasury | Receive the protocol fee from settlements and withdraw its balance. | Cannot change the fee or access another participant's credited balance. | Its fee remains an unclaimed credit without changing the outcome of the ride. |
-| Anyone | Trigger expired cancellations, claims and default rulings; withdraw their own balance. | Can only execute the transition defined by the contract at that deadline. | Another caller can perform the same public action. |
+| Anyone | Expire unaccepted requests, trigger missed deadlines, finalize unchallenged claims, apply default rulings, and withdraw their own balance. | Can only execute the transition defined by the contract at that deadline. | Another caller can perform the same public action. |
 | Deployer | Choose the initial constructor parameters. | Cannot change the fee, block an account or move funds after deployment; the contract has no pause or upgrade path. | Nothing changes on chain. |
 | Relay | Pass the exact pickup address and chat, and store the encrypted GPS trace. | Can delay or drop off-chain messages, but cannot sign for a user or move escrow funds. | Already funded rides still settle through the contract's deadlines. |
 | Base sequencer | Order and include transactions. | Can delay or reorder transactions, but cannot forge a user's signed transaction or change the contract rules. | Transactions wait until sequencing resumes. |
