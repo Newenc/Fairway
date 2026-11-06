@@ -1,12 +1,11 @@
 # Intermediate defence
 
-Date: 2026-11-06, 30 minutes total. No slides.
+Date: 2026-11-07, 14:00-14:30, 30 minutes total. No slides.
 
 This note is the run sheet and the preparation checklist for issue
-[#29](https://github.com/Newenc/Fairway/issues/29). It describes the repository
-snapshot `bbb2fe8a67204e50d0d17cd2728f5e60f2038b0a` from `origin/main`, not an
-aspirational version of it. Update the snapshot and the truth table if that
-commit changes. The defence must describe what is actually available on the day.
+[#29](https://github.com/Newenc/Fairway/issues/29). It describes `origin/main` after the
+Base Sepolia redeploy of 2026-11-06, not an aspirational version of it. Update
+the truth table if `main` changes before the defence. The defence must describe what is actually available on the day.
 
 ## Current truth
 
@@ -28,37 +27,45 @@ and the ride starts. Completion and disputes are not implemented yet.
 | Final demo | A placeholder exists. | `DEMO.md` still says it must be written before the final defence. |
 | CI | Contract tests, typecheck and frontend build pass on `main`. | 40 passing and 12 `todo`. The tests do not exercise the unimplemented transitions. |
 
-Therefore the #29 criterion "at least two working functions and a page that calls
-them" is only partly true: the deployed contract exposes working functions and
-the page calls deployed read functions, but no page currently sends a ride
-transaction. PR #37 proposes the first driver transaction flow, but it is still a
-draft. The intermediate presentation must say that explicitly. It must not claim
-that a passenger can order and complete a ride in the UI.
+The #29 criterion "at least two working functions and a page that calls them"
+is met: the page sends `requestRide`, `cancel`, `acceptRide`, `markArrived`,
+`startRide`, `driverLate` and `withdraw` to the deployed contract. The ride stops
+at `InProgress`: no one can complete or dispute it yet, and the presentation must
+say so.
 
 ## 10 minutes: what runs
 
-Use one browser screen and one short terminal segment. Keep a second browser tab
-on Basescan. If the transactional UI is not merged by the defence, use the fallback
-script below without pretending that the tests are the product.
+Live on Base Sepolia, two browser windows side by side: **passenger** (left) and
+**driver** (right), each with its own MetaMask account. Keep a Basescan tab open
+on the contract. One short terminal segment at the end.
 
-| Time | Action | Message for the jury |
-|---|---|---|
-| 0:00-0:45 | State the scope: "This is the current `origin/main` snapshot. The contract and read-only page run; the transactional ride UI is still open." | Set expectations before showing anything. |
-| 0:45-2:15 | Open the frontend, connect or identify the network, and show the contract address, ride count, fee, and minimum driver net. | The frontend is reading the public deployment, not fixture data. |
-| 2:15-3:15 | Open the verified contract on Basescan and show its transaction/read contract tabs. | The deployment is public, verifiable, and inspectable. |
-| 3:15-7:00 | Run `npm test` in `contracts/` and point to the passing `requestRide`, `acceptRide`, `markArrived`, `startRide`, and permissionless `driverLate` cases. | These are the implemented rule boundaries, including rejected ETA and pickup secret, wrong caller, late acceptance, paid and free waiting time, and expired arrival. The waiting-fee cap test remains `todo`. |
-| 7:00-8:15 | Run `npm run build` in `frontend/` or show the already built page. | The read-only client is stable enough to launch; the write screens remain the gap. |
-| 8:15-9:15 | Show the `TODO` panels in `frontend/src/App.tsx` and the `NotImplemented` functions in `Ride.sol`. | The remaining work is visible in code, not hidden behind a mocked screen. |
-| 9:15-10:00 | Give the one-sentence state: deployed readable contract, source and tests through pickup, no deployed pickup logic or merged end-to-end app transaction, completion and disputes next. | Hand over cleanly to design and plan. |
+### Before 14:00
 
-Before running this segment, open `DEMO.md` only to confirm that it remains a
-placeholder. Do not use it as a runbook. Use this section for the intermediate
-defence. Issue #6 owns the final runbook.
+- [ ] `frontend/.env.local` matches `.env.example` (address `0x45b2...6beC`, block 55399738); `npm run dev` is running.
+- [ ] Passenger and driver are two different accounts, each with Base Sepolia ETH for gas and USDC from faucet.circle.com (passenger at least 30, driver at least 5).
+- [ ] Ride B is prepared: accepted more than 1 minute ago (testnet `freeCancelWindow`), to show the paid cancellation. Accept it within 2 minutes of the request (testnet `acceptWindow`).
+- [ ] One full rehearsal of the sequence below on the testnet, then a fresh ride state.
+- [ ] Fallback ready: `npm run node` and `npm run deploy:local -- --reset` in `contracts/`, `.env.local` with `VITE_CHAIN_ID=31337`.
 
-If the write UI closes the gap before the defence, replace the terminal emphasis
-with the live `requestRide -> acceptRide -> markArrived -> startRide` sequence,
-retain the local tests as evidence, and update the snapshot above. Until PR #37
-or equivalent is merged, the script above is the complete honest demo.
+### Run sheet
+
+| Time | Window | Action | Message for the jury |
+|---|---|---|---|
+| 0:00-0:30 | | State the scope: request to pickup works live; completion and disputes do not exist yet. | Set expectations before showing anything. |
+| 0:30-1:15 | Basescan | Show the verified `Ride` and its read tab (`getConfig`). | The rules are public code nobody can change after deployment. |
+| 1:15-2:45 | Passenger | Pick pickup and destination, read the quote (fare, max waiting fee, total locked, driver net, public data), Order: approve then `requestRide`. | Funds go to the contract, not to us. Only a 5-character zone and the distance go public, never the address. |
+| 2:45-3:45 | Driver | The request appears with zone, distance and net. Accept within 2 minutes (testnet `acceptWindow`), ETA at most 5 minutes: bond approval then `acceptRide`. | Refusing is free; accepting locks a 3 USDC bond. |
+| 3:45-4:15 | Passenger | Status turns `Accepted` without reload; show the free-cancel countdown and the arrival deadline. | Every state comes from contract events, no server. |
+| 4:15-4:45 | Driver | "I'm here": `markArrived`. The passenger window shows the QR code. | Arriving after the promised deadline is impossible; anyone could then trigger `driverLate`. |
+| 4:45-5:30 | Driver | Paste a wrong secret: the transaction is refused with a readable sentence, no wallet popup. | The contract checks the hash commit; a guessed value fails. |
+| 5:30-6:30 | Driver | Scan the passenger's QR (or paste it): `startRide`, status `InProgress`, waiting fee shown. | Pickup proves the passenger was met, with a 32-byte secret instead of a PIN. |
+| 6:30-7:45 | Passenger | On prepared ride B, cancel after the free window: 7.20 USDC to the driver, the rest back. Click Withdraw. | Pull payments: the contract credits balances, each person withdraws. |
+| 7:45-8:45 | Terminal | `npm test` in `contracts/`: 40 passing, 12 `todo`. | Each rule boundary is tested; the `todo` list is the remaining work. |
+| 8:45-10:00 | | Open `Ride.sol` on the `NotImplemented` functions and name their issues. | Completion (#17-#19), disputes (#23, #24), relay (#25). |
+
+If a testnet transaction takes more than 60 seconds, switch to the local
+deployment and say so. `DEMO.md` stays a placeholder: issue #6 owns the final
+runbook.
 
 ## 10 minutes: design, trust, and plan
 
@@ -140,8 +147,7 @@ dependencies have merged.
 
 | Target | Order | Open issues and owner | Exit condition |
 |---|---|---|---|
-| Immediate work after the intermediate defence | 1 | Finish #10 (Newenc) and #9 (KomiWolf); keep #16 (haihuac03) in draft PR #37 until its prerequisites are complete | CI's existing commands pass, the live contract remains reproducible, and the README already contains the trust table, decentralisation test, and addresses. |
-| Sprint 1 carry-over | 2 | #13 (KomiWolf), then #14 (KomiWolf); #15 can proceed now that #12 is merged (KomiWolf); #16 follows #10, #11, #12 (done), #13 and the QR format from #15 (haihuac03) | A clean browser can send request, accept, arrive, and pickup transactions with readable allowed/rejected states. |
+| Sprint 1, done | 1-2 | #8, #10, #11 (Newenc), #9, #13, #14, #15 (KomiWolf), #5, #12, #16 (haihuac03) | Done 2026-11-06: a clean browser sends request, cancel, accept, arrive and pickup transactions on Base Sepolia with readable errors. |
 | Sprint 2 | 3 | #17 (KomiWolf), then #18 (KomiWolf), then #19 (Newenc); start #25 (haihuac03) in parallel because it has no dependency | Waiting fee, no-show, normal payout, silent-passenger claim, abandonment, and relay schema are covered by tests. |
 | Sprint 2 | 4 | #20 (KomiWolf) after #14, #17, #18; #21 (haihuac03) after #16-#19; #22 (Newenc) after #18 | Passenger and driver can complete the happy path; balances and event-derived history are visible. |
 | Sprint 3 | 5 | #23 (haihuac03) after #19; #28 (KomiWolf) after #19 and #25; #26 (KomiWolf) after #25 and #16 | A claim can be challenged; GPS evidence can be committed and checked; pickup address/chat works independently of funds. |
@@ -151,9 +157,7 @@ dependencies have merged.
 | Sprint 4, 2026-11-21 to 2026-11-27 | 9 | #6 (Newenc, haihuac03, KomiWolf) | `DEMO.md` is exact, two testnet rehearsals pass from clean profiles, wallets and USDC are pre-funded, one expired-deadline ride is prepared, and a local-node runbook is ready. |
 
 The contract critical path is now
-`#17 -> #18 -> #19 -> #23 -> #24 -> #27`; #12 merged in `4fb23cc` and no longer
-blocks it. The UI path is `#13 -> #14/#16 -> #20/#21 -> #27`, with #16 still in
-draft PR #37. The relay path is `#25 -> #26/#28`. Work that does not reduce the
+`#17 -> #18 -> #19 -> #23 -> #24 -> #27`. The UI path is `#20/#21 -> #27`. The relay path is `#25 -> #26/#28`. Work that does not reduce the
 risk in those paths, especially #7, must not delay the freeze.
 
 ## 10 minutes: jury feedback
@@ -163,7 +167,7 @@ defence; the presenter must not try to write answers while speaking.
 
 | Time | Action | Output |
 |---|---|---|
-| 20:00-21:00 | Show the three highest-impact choices awaiting feedback: the honest demo gap, the dispute/Safe path, and the choice of a "going further" axis. | A short, explicit list of decisions the jury can challenge. |
+| 20:00-21:00 | Show the three highest-impact choices awaiting feedback: the order of completion before disputes, the dispute/Safe path, and the choice of a "going further" axis. | A short, explicit list of decisions the jury can challenge. |
 | 21:00-27:00 | Let the jury lead. Ask one prepared question at a time. Record the question, answer, decision, and owner. | Notes that distinguish advice from a required correction. |
 | 27:00-29:00 | Read back the requested changes. Separate must-fix before freeze, optional extension, and accept-as-is. | Updated order or risk table in this file. |
 | 29:00-30:00 | Confirm who owns each accepted follow-up and close with the next checkpoint. | One owner per action; no unnamed homework. |
@@ -176,7 +180,7 @@ surface by describing the specification as if it were the running application.
 
 | Risk | Early warning | Fallback |
 |---|---|---|
-| No transactional UI exists at the defence | `#13` or `#14` remains open, and #16 remains in draft PR #37 | Present the honest read-only UI plus local contract tests, then make the write UI the first post-defence priority. Never describe a test or a draft PR as a completed user flow. |
+| A live transaction fails during the demo | Wallet on the wrong account or chain, empty USDC or ETH | Check both accounts before 14:00; on failure, read the error sentence aloud, then switch to the local deployment. Never describe the specification as the running app. |
 | A contract change lands after the frontend ABI is generated | A related PR touches `Ride.sol` or events | Regenerate with `npm run abi` in `frontend/`, rebuild, and rerun the affected tests before merging. Freeze ABI changes at the same time as contract changes. |
 | Safe or dispute work misses Sprint 3 | #23 is not merged by the start of #24 | Finish #23 and the default-rule test first; if the Safe cannot be executed in time, demo the default ruling and disclose that Safe execution remains open. Do not describe the deployer as an independent arbiter. |
 | Supabase relay is unavailable or RLS is incomplete | #25 acceptance checks fail | Use the contract and pickup secret without the relay, exchange the address manually for the demo, and state that address/chat availability is degraded. Funded rides still reach deadlines. |
