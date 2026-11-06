@@ -255,6 +255,9 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
   const status = STATUS[r.status] ?? "Unknown";
   const expiresAt = r.requestedAt + BigInt(settings.data.acceptWindow);
   const freeUntil = r.arrivedAt + BigInt(settings.data.freeWait);
+  const freeCancelUntil = r.acceptedAt + BigInt(settings.data.freeCancelWindow);
+  const locked = r.fare + r.maxWaitFee;
+  const cancelFee = settings.data.cancelFee < locked ? settings.data.cancelFee : locked;
   const action = (label: string, functionName: "cancel" | "driverLate") =>
     tx.send(label, { ...ride, address: rideAddress, functionName, args: [id] }, { from: address });
 
@@ -284,7 +287,14 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
         <>
           <p>Driver {short(r.driver)} accepted and must arrive before {clock(r.arriveDeadline)}.</p>
           {now < r.arriveDeadline ? (
-            <p className="hint">Arriving within {countdown(r.arriveDeadline - now)}.</p>
+            <>
+              <p className="hint">Arriving within {countdown(r.arriveDeadline - now)}.</p>
+              <button type="button" disabled={tx.busy} onClick={() => void action("Cancel", "cancel")}>
+                {now < freeCancelUntil
+                  ? `Cancel for free until ${clock(freeCancelUntil)}`
+                  : `Cancel and pay the driver ${usdc(cancelFee)}`}
+              </button>
+            </>
           ) : (
             <>
               <p className="bad">Your driver is late.</p>
