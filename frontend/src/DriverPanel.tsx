@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatUnits, hexToString, parseAbiItem, type Address, type Hex } from "viem";
+import { formatUnits, hexToString, type Address, type Hex } from "viem";
 import { useAccount, usePublicClient, useReadContract, useWatchContractEvent } from "wagmi";
 import { getAccount } from "wagmi/actions";
 import { CHAIN, config as wagmiConfig } from "./lib/wagmi";
-import { DEPLOY_BLOCK, RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
+import { RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
+import { recentRides } from "./lib/recentRides";
 import { reason } from "./lib/tx";
 import { useTx } from "./lib/useTx";
 import { TxStatus } from "./TxStatus";
 import { SecretScanner } from "./SecretScanner";
-
-const requestedEvent = parseAbiItem(
-  "event RideRequested(uint256 indexed rideId, address indexed passenger, bytes5 indexed pickupZone, uint256 fare, uint256 driverNet, uint256 maxWaitFee, uint32 distance)",
-);
 
 interface DriverRide {
   id: bigint;
@@ -50,19 +47,8 @@ export function DriverPanel() {
     const rideAddress = RIDE_ADDRESS;
     setLoading(true);
     try {
-      // Pickup is time-bound. A bounded window avoids an unbounded eth_getLogs
-      // query on Base Sepolia's public RPC while covering active requests.
       const block = await publicClient.getBlock();
-      const recentStart = block.number >= 10_000n ? block.number - 9_999n : 0n;
-      const logs = await publicClient.getLogs({
-        address: rideAddress,
-        event: requestedEvent,
-        fromBlock: recentStart > DEPLOY_BLOCK ? recentStart : DEPLOY_BLOCK,
-        toBlock: block.number,
-      });
-      const uniqueIds = [...new Set(logs.map((log) => log.args.rideId).filter((id): id is bigint => id !== undefined))];
-      const latest = await Promise.all(uniqueIds.map(async (id) => {
-        const data = await publicClient.readContract({ ...ride, address: rideAddress, functionName: "getRide", args: [id] });
+      const latest = (await recentRides(publicClient, rideAddress)).map(({ id, data }) => {
         return {
           id,
           passenger: data.passenger,
@@ -74,9 +60,9 @@ export function DriverPanel() {
           arriveDeadline: data.arriveDeadline,
           requestedAt: data.requestedAt,
         } satisfies DriverRide;
-      }));
+      });
       if (currentRefresh === refreshId.current) {
-        setRides(latest.reverse());
+        setRides(latest);
         setChainClock({ seconds: Number(block.timestamp), observedAt: Date.now() });
         setListError(undefined);
       }
