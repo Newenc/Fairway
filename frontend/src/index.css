@@ -45,3 +45,15 @@ dd {
 .bad {
   color: #b91c1c;
 }
+
+button { cursor: pointer; margin: 0.25rem; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+input { max-width: 100%; padding: 0.35rem; }
+.ride-list { list-style: none; padding: 0; }
+.ride-list li { border-top: 1px solid #e2e8f0; padding: 0.75rem 0; }
+.ride-list li > button { display: block; }
+.ride-list label { display: block; margin: 0.5rem 0; }
+.ride-list input[type="text"] { width: min(100%, 30rem); }
+.scanner { margin-top: 0.5rem; }
+.scanner-video { display: block; width: min(100%, 22rem); margin: 0.5rem 0; }
+.hidden { display: none; }
