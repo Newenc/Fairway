@@ -845,6 +845,11 @@ export const rideAbi = [
             "type": "uint256"
           },
           {
+            "internalType": "uint256",
+            "name": "waitFee",
+            "type": "uint256"
+          },
+          {
             "internalType": "bytes32",
             "name": "pickupCommit",
             "type": "bytes32"

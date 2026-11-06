@@ -50,7 +50,7 @@ Example: fare 20 USDC, `maxWaitFee` 7 USDC, so the passenger locks 27 USDC. Fee 
 | Accepted | `cancel` | driver | | refund + bond to passenger | Cancelled |
 | Accepted | `driverLate` | anyone | after `arriveDeadline` | refund + bond to passenger | Cancelled |
 | Accepted | `markArrived` | driver | before `arriveDeadline` | none | Arrived |
-| Arrived | `startRide(pickupSecret)` | driver | secret matches commit | wait fee = `(start - arrived - freeWait) * rate`, capped | InProgress |
+| Arrived | `startRide(pickupSecret)` | driver | secret matches commit | stores `waitFee = max(0, start - arrived - freeWait) * waitFeePerMinute / 60`, capped at `maxWaitFee` | InProgress |
 | Arrived | `claimNoShow` | driver | after `arrivedAt + noShowWait` | claim of `cancelFee`, challenge opens | Claimed |
 | InProgress | `confirmDropoff` | passenger | | driver: net + wait fee, treasury: fee, passenger: rest, bond back | Completed |
 | InProgress | `claimCompleted(traceRoot)` | driver | passenger silent | challenge opens | Claimed |
@@ -68,5 +68,4 @@ Settlements only credit `owed`; money leaves only through `withdraw` (pull payme
 - Default ruling (50/50) when the arbiter is silent.
 - `markArrived` is the driver's word: it can inflate waiting time, bounded by `maxWaitFee` and the dispute.
 - Funding in one transaction with a `requestRideWithPermit` variant (USDC permit, EIP-2612) next to `approve` + `requestRide`.
-- `RideData` has no field for the waiting fee computed at `startRide`.
 - Exact split in `rule`. Proposal: driver gets `share x (driverNet + waitFee)`, treasury `share x fee`, passenger the rest; the loser's bond goes to the winner.

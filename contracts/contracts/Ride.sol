@@ -59,6 +59,7 @@ contract Ride is ReentrancyGuard {
         uint256 fare;
         uint256 driverNet;
         uint256 maxWaitFee;
+        uint256 waitFee;
         bytes32 pickupCommit;
         bytes32 traceRoot;
         bytes5 pickupZone;
@@ -217,9 +218,21 @@ contract Ride is ReentrancyGuard {
     }
 
     function startRide(uint256 rideId, bytes32 pickupSecret) external {
-        rideId;
-        pickupSecret;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Arrived);
+        if (msg.sender != r.driver) revert NotDriver(msg.sender);
+        if (keccak256(abi.encode(pickupSecret)) != r.pickupCommit) revert BadPickupSecret();
+
+        Config storage c = _config;
+        uint256 waited = block.timestamp - r.arrivedAt;
+        if (waited > c.freeWait) {
+            uint256 fee = ((waited - c.freeWait) * c.waitFeePerMinute) / 60;
+            r.waitFee = fee > r.maxWaitFee ? r.maxWaitFee : fee;
+        }
+
+        r.startedAt = uint64(block.timestamp);
+        r.status = Status.InProgress;
+        emit RideStarted(rideId, r.startedAt);
     }
 
     function claimNoShow(uint256 rideId) external {
