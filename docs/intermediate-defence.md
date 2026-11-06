@@ -4,7 +4,7 @@ Date: 2026-11-06, 30 minutes total. No slides.
 
 This note is the run sheet and the preparation checklist for issue
 [#29](https://github.com/Newenc/Fairway/issues/29). It describes the repository
-snapshot `4fb23cc18402d0993f1d42d4a405b6a03a5f7c5d` from `origin/main`, not an
+snapshot `bbb2fe8a67204e50d0d17cd2728f5e60f2038b0a` from `origin/main`, not an
 aspirational version of it. Update the snapshot and the truth table if that
 commit changes. The defence must describe what is actually available on the day.
 
@@ -25,9 +25,9 @@ frontend.
 | Frontend | The page reads `getConfig` and `rideCount` from the deployed contract and builds successfully. | `frontend/src/App.tsx`. Passenger and driver transaction panels are `TODO`. |
 | Wallets and relay | Wallet connection and superseded-chain detection exist. Supabase is only shown as configured or not configured. | There is no live pickup address, chat, QR, or transaction UI. |
 | Deployment configuration | The live contract has a 10% fee, 9 USDC minimum driver net, 3 USDC driver bond, and the USDC address documented in the README. | The live `arbiter` and `treasury` are both `0x82AD84F84E5dBaF65b328448c61236F0dF209760`; the Safe 2-of-3 is not deployed or configured. |
-| Documentation | Architecture, contract specification, decisions, trust notes, and the decentralisation test exist. | Issue #5 remains open; PR #35 is approved but not merged, so its README changes are not yet on `origin/main`. |
+| Documentation | Architecture, contract specification, decisions, trust notes, and the decentralisation test exist. | Issue #5 is closed after PR #35; its roles and trust table, decentralisation test, and addresses are in the README on `origin/main`. |
 | Final demo | A placeholder exists. | `DEMO.md` still says it must be written before the final defence. |
-| CI | Contract tests and typecheck pass in this checkout. | On snapshot `4fb23cc`, `npm test` reports 27 passing and 17 `todo`; `npm run typecheck` passes. The tests do not exercise the unimplemented transitions. |
+| CI | Contract tests and typecheck pass in this checkout. | On snapshot `bbb2fe8`, `npm test` reports 27 passing and 17 `todo`; `npm run typecheck` passes. The tests do not exercise the unimplemented transitions. |
 
 Therefore the #29 criterion "at least two working functions and a page that calls
 them" is only partly true: the deployed contract exposes working functions and
@@ -141,7 +141,7 @@ dependencies have merged.
 
 | Target | Order | Open issues and owner | Exit condition |
 |---|---|---|---|
-| Immediate work after the intermediate defence | 1 | Merge #5 (haihuac03, PR #35 approved and open); finish #10 (Newenc) and #9 (KomiWolf); keep #16 (haihuac03) in draft PR #37 until its prerequisites are complete | CI's existing commands pass, the live contract remains reproducible, and the README contains the trust table, decentralisation test, and addresses. |
+| Immediate work after the intermediate defence | 1 | Finish #10 (Newenc) and #9 (KomiWolf); keep #16 (haihuac03) in draft PR #37 until its prerequisites are complete | CI's existing commands pass, the live contract remains reproducible, and the README already contains the trust table, decentralisation test, and addresses. |
 | Sprint 1 carry-over | 2 | #13 (KomiWolf), then #14 (KomiWolf); #15 can proceed now that #12 is merged (KomiWolf); #16 follows #10, #11, #12 (done), #13 and the QR format from #15 (haihuac03) | A clean browser can send request, accept, arrive, and pickup transactions with readable allowed/rejected states. |
 | Sprint 2 | 3 | #17 (KomiWolf), then #18 (KomiWolf), then #19 (Newenc); start #25 (haihuac03) in parallel because it has no dependency | Waiting fee, no-show, normal payout, silent-passenger claim, abandonment, and relay schema are covered by tests. |
 | Sprint 2 | 4 | #20 (KomiWolf) after #14, #17, #18; #21 (haihuac03) after #16-#19; #22 (Newenc) after #18 | Passenger and driver can complete the happy path; balances and event-derived history are visible. |
