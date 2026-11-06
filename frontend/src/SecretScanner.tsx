@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { IScannerControls } from "@zxing/browser";
 
-interface Props { onSecret: (secret: string) => void }
+interface Props { onSecret: (secret: string) => void; disabled?: boolean }
 
-export function SecretScanner({ onSecret }: Props) {
+export function SecretScanner({ onSecret, disabled = false }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const controls = useRef<IScannerControls | null>(null);
   const mounted = useRef(true);
@@ -26,6 +26,10 @@ export function SecretScanner({ onSecret }: Props) {
       controls.current?.stop();
     };
   }, []);
+
+  useEffect(() => {
+    if (disabled) stop();
+  }, [disabled]);
 
   async function start() {
     if (!video.current) return;
@@ -59,7 +63,7 @@ export function SecretScanner({ onSecret }: Props) {
   }
 
   return <div className="scanner">
-    <button type="button" onClick={() => void start()} disabled={scanning}>Scan pickup QR</button>
+    <button type="button" onClick={() => void start()} disabled={scanning || disabled}>Scan pickup QR</button>
     {scanning && <button type="button" onClick={stop}>Stop camera</button>}
     <video ref={video} muted playsInline className={scanning ? "scanner-video" : "scanner-video hidden"} />
     {error && <p className="bad" role="alert">{error}</p>}

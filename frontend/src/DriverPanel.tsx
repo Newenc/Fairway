@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { formatUnits, hexToString, parseAbiItem, zeroAddress, type Address, type Hex } from "viem";
 import {
   useAccount,
@@ -7,7 +7,8 @@ import {
   useWatchContractEvent,
   useWriteContract,
 } from "wagmi";
-import { CHAIN } from "./lib/wagmi";
+import { getAccount } from "wagmi/actions";
+import { CHAIN, config as wagmiConfig } from "./lib/wagmi";
 import { DEPLOY_BLOCK, RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
 import { EXPLORER, isRejection, reason } from "./lib/tx";
 import { SecretScanner } from "./SecretScanner";
@@ -43,6 +44,8 @@ export function DriverPanel() {
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [etaMinutes, setEtaMinutes] = useState(5);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [chainClock, setChainClock] = useState<{ seconds: number; observedAt: number }>();
+  const refreshId = useRef(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 5_000);
@@ -51,6 +54,7 @@ export function DriverPanel() {
 
   const refresh = useCallback(async () => {
     if (!publicClient || !RIDE_ADDRESS) return;
+    const currentRefresh = ++refreshId.current;
     const rideAddress = RIDE_ADDRESS;
     setLoading(true);
     try {
@@ -74,16 +78,23 @@ export function DriverPanel() {
           requestedAt: data.requestedAt,
         } satisfies DriverRide;
       }));
-      setRides(latest.reverse());
-      setListError(undefined);
+      const block = await publicClient.getBlock();
+      if (currentRefresh === refreshId.current) {
+        setRides(latest.reverse());
+        setChainClock({ seconds: Number(block.timestamp), observedAt: Date.now() });
+        setListError(undefined);
+      }
     } catch (error) {
-      setListError(reason(error));
+      if (currentRefresh === refreshId.current) setListError(reason(error));
     } finally {
-      setLoading(false);
+      if (currentRefresh === refreshId.current) setLoading(false);
     }
   }, [publicClient]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    return () => { refreshId.current += 1; };
+  }, [refresh]);
   useWatchContractEvent({ ...ride, eventName: "RideRequested", enabled: !!RIDE_ADDRESS, onLogs: () => { void refresh(); } });
   useWatchContractEvent({ ...ride, eventName: "RideAccepted", enabled: !!RIDE_ADDRESS, onLogs: () => { void refresh(); } });
   useWatchContractEvent({ ...ride, eventName: "DriverArrived", enabled: !!RIDE_ADDRESS, onLogs: () => { void refresh(); } });
@@ -91,8 +102,13 @@ export function DriverPanel() {
 
   const canAct = !!address && chainId === CHAIN.id && !!RIDE_ADDRESS && !!TOKEN_ADDRESS && !!publicClient && !busy;
 
-  async function send(label: string, run: () => Promise<Hex>) {
-    if (!publicClient || !canAct) return;
+  async function send(label: string, run: () => Promise<Hex>, expectedAccount?: Address): Promise<boolean> {
+    if (!publicClient || !canAct) return false;
+    const active = getAccount(wagmiConfig);
+    if (active.chainId !== CHAIN.id || (expectedAccount && active.address?.toLowerCase() !== expectedAccount.toLowerCase())) {
+      setTxStatus({ label: "Wallet or network changed. Recheck the connection before continuing." });
+      return false;
+    }
     setBusy(true);
     setTxStatus({ label: "Confirm in your wallet" });
     try {
@@ -102,8 +118,10 @@ export function DriverPanel() {
       if (receipt.status !== "success") throw new Error("Transaction reverted");
       setTxStatus({ label: `${label}: confirmed`, hash });
       await refresh();
+      return true;
     } catch (error) {
       setTxStatus({ label: isRejection(error) ? "Cancelled" : `${label}: ${reason(error)}` });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -123,18 +141,25 @@ export function DriverPanel() {
       const config = await publicClient.readContract({ ...ride, address: rideAddress, functionName: "getConfig" });
       const allowance = await publicClient.readContract({ ...token, address: tokenAddress, functionName: "allowance", args: [address, rideAddress] });
       if (allowance < config.driverBond) {
-        await send("Bond approval", () => writeContractAsync({ ...token, address: tokenAddress, functionName: "approve", args: [rideAddress, config.driverBond] }));
-        // A cancelled or failed approval must not continue to acceptRide.
-        const updated = await publicClient.readContract({ ...token, address: tokenAddress, functionName: "allowance", args: [address, rideAddress] });
+        const approved = await send("Bond approval", () => writeContractAsync({ ...token, address: tokenAddress, functionName: "approve", args: [rideAddress, config.driverBond] }), address);
+        if (!approved) return;
+        const active = getAccount(wagmiConfig);
+        if (active.address?.toLowerCase() !== address.toLowerCase() || active.chainId !== CHAIN.id) {
+          setTxStatus({ label: "Wallet or network changed after approval. Reconnect before accepting." });
+          return;
+        }
+        const updated = await publicClient.readContract({ ...token, address: tokenAddress, functionName: "allowance", args: [active.address, rideAddress] });
         if (updated < config.driverBond) return;
       }
-      await send("Accept ride", () => writeContractAsync({ ...ride, address: rideAddress, functionName: "acceptRide", args: [id, eta] }));
+      await send("Accept ride", () => writeContractAsync({ ...ride, address: rideAddress, functionName: "acceptRide", args: [id, eta] }), address);
     } catch (error) {
       setTxStatus({ label: reason(error) });
     }
   }
 
-  const open = rides.filter((item) => item.status === 1);
+  const chainNow = chainClock ? chainClock.seconds + Math.floor((now * 1000 - chainClock.observedAt) / 1000) : now;
+  const open = rides.filter((item) => item.status === 1 && config.data && BigInt(chainNow) < item.requestedAt + BigInt(config.data.acceptWindow));
+  const expired = rides.filter((item) => item.status === 1 && config.data && BigInt(chainNow) >= item.requestedAt + BigInt(config.data.acceptWindow));
   const mine = rides.filter((item) => address && item.driver.toLowerCase() === address.toLowerCase() && (item.status === 2 || item.status === 3));
 
   async function startRide(id: bigint, value: string) {
@@ -153,12 +178,13 @@ export function DriverPanel() {
       {txStatus && <p role="status">{txStatus.label}{txStatus.hash && EXPLORER && <> · <a href={`${EXPLORER}/tx/${txStatus.hash}`} target="_blank" rel="noreferrer">Transaction</a></>}</p>}
 
       <h3>Open requests</h3>
-      {!loading && open.length === 0 && <p>No open requests yet.</p>}
+      {!loading && open.length === 0 && <p>No open requests available.</p>}
+      {expired.length > 0 && <p>{expired.length} request{expired.length === 1 ? " has" : "s have"} expired and cannot be accepted.</p>}
       <label>ETA (minutes) <input type="number" min="0" max={Number(config.data?.maxEta ?? 0) / 60} step="1" value={etaMinutes} onChange={(event) => setEtaMinutes(Number(event.target.value))} /></label>
       <ul className="ride-list">
         {open.map((item) => <li key={item.id.toString()}>
           <strong>Ride #{item.id.toString()}</strong> · zone {item.zone} · {(item.distance / 1000).toFixed(1)} km · driver net {formatUnits(item.driverNet, 6)} USDC
-          <button type="button" disabled={!canAct || !config.data || (address?.toLowerCase() === item.passenger.toLowerCase()) || BigInt(now) >= item.requestedAt + BigInt(config.data.acceptWindow)} onClick={() => void accept(item.id)}>Accept</button>
+          <button type="button" disabled={!canAct || !config.data || (address?.toLowerCase() === item.passenger.toLowerCase())} onClick={() => void accept(item.id)}>Accept</button>
         </li>)}
       </ul>
 
@@ -167,9 +193,9 @@ export function DriverPanel() {
       <ul className="ride-list">
         {mine.map((item) => <li key={item.id.toString()}>
           <strong>Ride #{item.id.toString()}</strong> · {item.status === 2 ? "Accepted" : "Arrived"} · zone {item.zone}
-          {item.status === 2 && <button type="button" disabled={!canAct || BigInt(now) >= item.arriveDeadline} onClick={() => void send("Mark arrived", () => writeContractAsync({ ...ride, address: RIDE_ADDRESS ?? zeroAddress, functionName: "markArrived", args: [item.id] }))}>I'm here</button>}
+          {item.status === 2 && <button type="button" disabled={!canAct || BigInt(chainNow) >= item.arriveDeadline} onClick={() => void send("Mark arrived", () => writeContractAsync({ ...ride, address: RIDE_ADDRESS ?? zeroAddress, functionName: "markArrived", args: [item.id] }))}>I'm here</button>}
           {item.status === 3 && <>
-            <SecretScanner onSecret={(value) => {
+            <SecretScanner disabled={!canAct} onSecret={(value) => {
               setSecrets((current) => ({ ...current, [item.id.toString()]: value }));
               void startRide(item.id, value);
             }} />
