@@ -58,10 +58,15 @@ export function DriverPanel() {
     const rideAddress = RIDE_ADDRESS;
     setLoading(true);
     try {
+      // Pickup is time-bound. A bounded window avoids an unbounded eth_getLogs
+      // query on Base Sepolia's public RPC while covering active requests.
+      const block = await publicClient.getBlock();
+      const recentStart = block.number > 10_000n ? block.number - 10_000n : 0n;
       const logs = await publicClient.getLogs({
         address: rideAddress,
         event: requestedEvent,
-        fromBlock: DEPLOY_BLOCK,
+        fromBlock: recentStart > DEPLOY_BLOCK ? recentStart : DEPLOY_BLOCK,
+        toBlock: block.number,
       });
       const uniqueIds = [...new Set(logs.map((log) => log.args.rideId).filter((id): id is bigint => id !== undefined))];
       const latest = await Promise.all(uniqueIds.map(async (id) => {
@@ -78,7 +83,6 @@ export function DriverPanel() {
           requestedAt: data.requestedAt,
         } satisfies DriverRide;
       }));
-      const block = await publicClient.getBlock();
       if (currentRefresh === refreshId.current) {
         setRides(latest.reverse());
         setChainClock({ seconds: Number(block.timestamp), observedAt: Date.now() });
