@@ -4,7 +4,7 @@ Ride-hailing where each fare is held by a smart contract on Base Sepolia and rel
 
 The passenger locks the fare in USDC. The driver starts the ride only with the passenger's pickup secret and is paid on confirmation, or after a challenge window if the passenger stays silent. Cancellations, no-shows and late drivers are settled by deadlines anyone can trigger. Disputes go to an arbiter that can only split the disputed ride.
 
-Epitech G-ING-910 project. Status: ride creation, acceptance, arrival, pickup and late-driver timeout paths are implemented in source, while completion and dispute settlement remain in progress. The deployed Base Sepolia contract predates the pickup implementation.
+Epitech G-ING-910 project. Status: ride creation, cancellation, expiry, acceptance, arrival, pickup and late-driver timeout are implemented and deployed on Base Sepolia, while completion and dispute settlement remain in progress.
 
 ## Roles and trust (target system)
 
@@ -81,4 +81,4 @@ npm run deploy:base-sepolia
 
 | Network | Ride | Token |
 | --- | --- | --- |
-| Base Sepolia | [`0x5710532e88021e9E2c775ec325902415587c8D1b`](https://sepolia.basescan.org/address/0x5710532e88021e9E2c775ec325902415587c8D1b#code) (block 55015219, verified) | USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| Base Sepolia | [`0x45b2483142DCe7421E693193C26EAE2FaDf26beC`](https://sepolia.basescan.org/address/0x45b2483142DCe7421E693193C26EAE2FaDf26beC#code) (block 55399738, verified) | USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
