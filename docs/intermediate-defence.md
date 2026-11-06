@@ -4,13 +4,13 @@ Date: 2026-11-06, 30 minutes total. No slides.
 
 This note is the run sheet and the preparation checklist for issue
 [#29](https://github.com/Newenc/Fairway/issues/29). It describes the repository
-snapshot `7e8efd49bf31641a0ad6e4d0ef2cb4f0514f6eb6` from `origin/main`, not an
+snapshot `4fb23cc18402d0993f1d42d4a405b6a03a5f7c5d` from `origin/main`, not an
 aspirational version of it. Update the snapshot and the truth table if that
 commit changes. The defence must describe what is actually available on the day.
 
 ## Current truth
 
-The project is still a skeleton. It has four contract functions covered by the
+The project is still a skeleton. It has five core contract paths covered by the
 current passing tests, a verified testnet deployment, and a frontend that reads
 the deployment. It does not yet have an end-to-end transactional ride flow in the
 frontend.
@@ -18,22 +18,23 @@ frontend.
 | Area | Available in this snapshot | Evidence or limit |
 |---|---|---|
 | Testnet contract | `Ride` is deployed and verified at `0x5710532e88021e9E2c775ec325902415587c8D1b` on Base Sepolia. | Public RPC returned deployed bytecode and `rideCount() == 0` during preparation. |
-| Contract logic | `requestRide`, `acceptRide`, `markArrived`, and the permissionless `driverLate` path are exercised by passing tests. | `npm test` in `contracts/`: 22 passing and 19 `todo`. |
-| Pickup logic | `startRide` is not implemented on `origin/main`. | The implementation and tests are proposed in PR #34; they are not part of this snapshot. |
+| Contract logic | `requestRide`, `acceptRide`, `markArrived`, `startRide`, and the permissionless `driverLate` path are exercised by passing tests. | `npm test` in `contracts/`: 27 passing and 17 `todo`. |
+| Pickup logic | `startRide` checks the driver, state, and pickup commit, computes waiting time, and moves the ride to `InProgress`. | Five passing tests cover the secret, the free-wait boundary, the waiting fee, the caller, and the required state. |
 | Settlement | `withdraw` checks a zero balance in an implemented function. | The payout and reset-after-payment test is still `todo`. |
 | Not implemented | `cancel`, `confirmDropoff`, `dispute`, `claimNoShow`, `claimCompleted`, `expire`, `abandon`, `finalize`, `defaultRule`, and `rule` still revert with `NotImplemented`. | `contracts/contracts/Ride.sol`. |
 | Frontend | The page reads `getConfig` and `rideCount` from the deployed contract and builds successfully. | `frontend/src/App.tsx`. Passenger and driver transaction panels are `TODO`. |
 | Wallets and relay | Wallet connection and superseded-chain detection exist. Supabase is only shown as configured or not configured. | There is no live pickup address, chat, QR, or transaction UI. |
 | Deployment configuration | The live contract has a 10% fee, 9 USDC minimum driver net, 3 USDC driver bond, and the USDC address documented in the README. | The live `arbiter` and `treasury` are both `0x82AD84F84E5dBaF65b328448c61236F0dF209760`; the Safe 2-of-3 is not deployed or configured. |
-| Documentation | Architecture, contract specification, decisions, trust notes, and the decentralisation test exist. | Issue #5 is open: the trust table and decentralisation test are not yet integrated into the README. |
+| Documentation | Architecture, contract specification, decisions, trust notes, and the decentralisation test exist. | Issue #5 remains open; PR #35 is approved but not merged, so its README changes are not yet on `origin/main`. |
 | Final demo | A placeholder exists. | `DEMO.md` still says it must be written before the final defence. |
-| CI | `npm test`, contract build and typecheck, and the frontend production build pass in this checkout. | The passing tests do not exercise the unimplemented transitions. |
+| CI | Contract tests and typecheck pass in this checkout. | On snapshot `4fb23cc`, `npm test` reports 27 passing and 17 `todo`; `npm run typecheck` passes. The tests do not exercise the unimplemented transitions. |
 
 Therefore the #29 criterion "at least two working functions and a page that calls
 them" is only partly true: the deployed contract exposes working functions and
 the page calls deployed read functions, but no page currently sends a ride
-transaction. The intermediate presentation must say that explicitly. It must not
-claim that a passenger can order and complete a ride in the UI.
+transaction. PR #37 proposes the first driver transaction flow, but it is still a
+draft. The intermediate presentation must say that explicitly. It must not claim
+that a passenger can order and complete a ride in the UI.
 
 ## 10 minutes: what runs
 
@@ -46,19 +47,19 @@ script below without pretending that the tests are the product.
 | 0:00-0:45 | State the scope: "This is the current `origin/main` snapshot. The contract and read-only page run; the transactional ride UI is still open." | Set expectations before showing anything. |
 | 0:45-2:15 | Open the frontend, connect or identify the network, and show the contract address, ride count, fee, and minimum driver net. | The frontend is reading the public deployment, not fixture data. |
 | 2:15-3:15 | Open the verified contract on Basescan and show its transaction/read contract tabs. | The deployment is public, verifiable, and inspectable. |
-| 3:15-7:00 | Run `npm test` in `contracts/` and point to the passing `requestRide`, `acceptRide`, `markArrived`, and permissionless `driverLate` cases. | These are the implemented rule boundaries, including a rejected ETA, late acceptance, wrong caller, and an expired arrival. |
+| 3:15-7:00 | Run `npm test` in `contracts/` and point to the passing `requestRide`, `acceptRide`, `markArrived`, `startRide`, and permissionless `driverLate` cases. | These are the implemented rule boundaries, including rejected ETA and pickup secret, wrong caller, late acceptance, capped waiting fee, and expired arrival. |
 | 7:00-8:15 | Run `npm run build` in `frontend/` or show the already built page. | The read-only client is stable enough to launch; the write screens remain the gap. |
 | 8:15-9:15 | Show the `TODO` panels in `frontend/src/App.tsx` and the `NotImplemented` functions in `Ride.sol`. | The remaining work is visible in code, not hidden behind a mocked screen. |
-| 9:15-10:00 | Give the one-sentence state: deployed contract plus passing core tests, no end-to-end app transaction, completion and disputes next. | Hand over cleanly to design and plan. |
+| 9:15-10:00 | Give the one-sentence state: deployed contract plus passing core tests through pickup, no merged end-to-end app transaction, completion and disputes next. | Hand over cleanly to design and plan. |
 
 Before running this segment, open `DEMO.md` only to confirm that it remains a
 placeholder. Do not use it as a runbook. Use this section for the intermediate
 defence. Issue #6 owns the final runbook.
 
 If the write UI closes the gap before the defence, replace the terminal emphasis
-with the live `requestRide -> acceptRide -> markArrived` sequence, retain the
-local tests as evidence, and update the snapshot above. Until that happens, the
-script above is the complete honest demo.
+with the live `requestRide -> acceptRide -> markArrived -> startRide` sequence,
+retain the local tests as evidence, and update the snapshot above. Until PR #37
+or equivalent is merged, the script above is the complete honest demo.
 
 ## 10 minutes: design, trust, and plan
 
