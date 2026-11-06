@@ -174,6 +174,7 @@ export function DriverPanel() {
         {mine.map((item) => <li key={item.id.toString()}>
           <strong>Ride #{item.id.toString()}</strong> · {item.status === 2 ? "Accepted" : "Arrived"} · zone {item.zone}
           {item.status === 2 && <button type="button" disabled={!canAct || BigInt(chainNow) >= item.arriveDeadline} onClick={() => { if (RIDE_ADDRESS) void send("Mark arrived", { ...ride, address: RIDE_ADDRESS, functionName: "markArrived", args: [item.id] }, address); }}>I'm here</button>}
+          {item.status === 2 && <button type="button" disabled={!canAct} onClick={() => { if (RIDE_ADDRESS) void send("Cancel ride", { ...ride, address: RIDE_ADDRESS, functionName: "cancel", args: [item.id] }, address); }}>Cancel (you lose your bond{config.data ? ` of ${formatUnits(config.data.driverBond, 6)} USDC` : ""})</button>}
           {item.status === 3 && <>
             <SecretScanner disabled={!canAct} onSecret={(value) => {
               setSecrets((current) => ({ ...current, [item.id.toString()]: value }));
