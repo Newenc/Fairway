@@ -1,5 +1,7 @@
-import { BaseError, ContractFunctionRevertedError, UserRejectedRequestError } from "viem";
+import { BaseError, ContractFunctionRevertedError } from "viem";
 import { CHAIN } from "./wagmi";
+
+export { isRejection } from "./errors";
 
 /** The decoded custom error, e.g. WrongStatus(2, 1), or the shortest readable message. */
 export function reason(error: unknown): string {
@@ -10,10 +12,6 @@ export function reason(error: unknown): string {
     return `${errorName}(${args.map(String).join(", ")})`;
   }
   return error.shortMessage;
-}
-
-export function isRejection(error: unknown): boolean {
-  return error instanceof BaseError && error.walk((e) => e instanceof UserRejectedRequestError) !== null;
 }
 
 export const EXPLORER = CHAIN.id === 84532 ? "https://sepolia.basescan.org" : null;
