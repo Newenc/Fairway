@@ -40,8 +40,11 @@ describe("Ride", async function () {
   const ACCEPT_WINDOW = 5 * 60;
   const ACCEPTED = 2;
   const ARRIVED = 3;
+  const IN_PROGRESS = 4;
   const CANCELLED = 8;
-  const COMMIT = keccak256(stringToHex("pickup secret", { size: 32 }));
+  const PICKUP_SECRET = stringToHex("pickup secret", { size: 32 });
+  const WRONG_PICKUP_SECRET = stringToHex("wrong pickup secret", { size: 32 });
+  const COMMIT = keccak256(PICKUP_SECRET);
 
   async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
     const usdc = await viem.deployContract("MockUSDC");
@@ -322,8 +325,77 @@ describe("Ride", async function () {
   });
 
   describe("pickup", function () {
-    it.todo("startRide with the right secret moves to InProgress and charges waiting time");
-    it.todo("startRide with a wrong secret reverts BadPickupSecret");
+    async function arrived() {
+      const deployed = await deployFunded();
+      await request(deployed.ride);
+      await accept(deployed.ride);
+      await deployed.ride.write.markArrived([1n], { account: driver.account });
+      const { arrivedAt } = await deployed.ride.read.getRide([1n]);
+      return { ...deployed, arrivedAt: BigInt(arrivedAt) };
+    }
+
+    function startRide(ride: Awaited<ReturnType<typeof deploy>>["ride"], account = driver.account) {
+      return ride.write.startRide([1n, PICKUP_SECRET], { account });
+    }
+
+    it("startRide with the right secret moves to InProgress and charges waiting time", async function () {
+      const { ride, arrivedAt } = await arrived();
+      const startedAt = arrivedAt + 5n * 60n;
+      await networkHelpers.time.setNextBlockTimestamp(startedAt);
+
+      await viem.assertions.emitWithArgs(startRide(ride), ride, "RideStarted", [1n, startedAt]);
+
+      const r = await ride.read.getRide([1n]);
+      assert.equal(r.status, IN_PROGRESS);
+      assert.equal(r.startedAt, startedAt);
+      assert.equal(r.waitFee, 2_100_000n);
+    });
+
+    it("startRide within freeWait records no waiting fee", async function () {
+      const { ride, arrivedAt } = await arrived();
+      const { freeWait } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(arrivedAt + BigInt(freeWait));
+
+      await startRide(ride);
+
+      assert.equal((await ride.read.getRide([1n])).waitFee, 0n);
+    });
+
+    it("startRide with a wrong secret reverts BadPickupSecret", async function () {
+      const { ride } = await arrived();
+
+      await viem.assertions.revertWithCustomError(
+        ride.write.startRide([1n, WRONG_PICKUP_SECRET], { account: driver.account }),
+        ride,
+        "BadPickupSecret",
+      );
+      assert.equal((await ride.read.getRide([1n])).status, ARRIVED);
+    });
+
+    it("only the driver can startRide", async function () {
+      const { ride } = await arrived();
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        startRide(ride, passenger.account),
+        ride,
+        "NotDriver",
+        [getAddress(passenger.account.address)],
+      );
+    });
+
+    it("startRide before arrival reverts WrongStatus", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        startRide(ride),
+        ride,
+        "WrongStatus",
+        [ARRIVED, ACCEPTED],
+      );
+    });
+
     it.todo("waiting fee is capped at maxWaitFee");
     it.todo("claimNoShow only after arrivedAt + noShowWait");
   });
