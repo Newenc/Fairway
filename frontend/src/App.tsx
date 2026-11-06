@@ -45,6 +45,20 @@ function ContractInfo() {
   );
 }
 
+function DriverFeature() {
+  const compatibility = useReadContract({
+    ...ride,
+    functionName: "getRide",
+    args: [0n],
+    query: { enabled: !!RIDE_ADDRESS, retry: false },
+  });
+
+  if (!RIDE_ADDRESS) return <section><h2>Driver</h2><p>Set VITE_RIDE_ADDRESS to use driver pickup.</p></section>;
+  if (compatibility.isPending) return <section><h2>Driver</h2><p>Checking the deployed contract...</p></section>;
+  if (compatibility.error) return <section><h2>Driver</h2><p className="bad">Driver pickup is unavailable at this address. Verify that the deployed Ride contract includes the updated ride data and startRide before trying again.</p></section>;
+  return <DriverPanel />;
+}
+
 export default function App() {
   return (
     <main>
@@ -64,7 +78,7 @@ export default function App() {
         <p>TODO: request a ride, cancel, confirm dropoff, dispute.</p>
       </section>
 
-      <DriverPanel />
+      <DriverFeature />
     </main>
   );
 }
