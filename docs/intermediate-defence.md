@@ -10,24 +10,23 @@ commit changes. The defence must describe what is actually available on the day.
 
 ## Current truth
 
-The project is still a skeleton. It has five core contract paths covered by the
-current passing tests, a verified testnet deployment, and a frontend that reads
-the deployment. It does not yet have an end-to-end transactional ride flow in the
-frontend.
+The request-to-pickup half of a ride works end to end on Base Sepolia: the
+passenger orders and can cancel, the driver accepts, arrives and scans the QR,
+and the ride starts. Completion and disputes are not implemented yet.
 
 | Area | Available in this snapshot | Evidence or limit |
 |---|---|---|
-| Testnet contract | `Ride` is deployed and verified at `0x5710532e88021e9E2c775ec325902415587c8D1b` on Base Sepolia. | Public RPC returned deployed bytecode and `rideCount() == 0` during preparation. This deployment predates #34: its `startRide` still reverts `NotImplemented`. |
-| Contract logic | `requestRide`, `acceptRide`, `markArrived`, `startRide`, and the permissionless `driverLate` path are exercised by passing tests. | `npm test` in `contracts/`: 27 passing and 17 `todo`. |
+| Testnet contract | `Ride` is deployed and verified at `0x45b2483142DCe7421E693193C26EAE2FaDf26beC` on Base Sepolia (block 55399738). | Redeployed after #39, so it includes `startRide`, `cancel` and `expire`. |
+| Contract logic | `requestRide`, `cancel` (before and after acceptance), `expire`, `acceptRide`, `markArrived`, `startRide` and `driverLate` are exercised by passing tests. | `npm test` in `contracts/`: 40 passing and 12 `todo`. |
 | Pickup logic | `startRide` checks the driver, state, and pickup commit, computes waiting time, and moves the ride to `InProgress`. | Five passing tests cover the secret, the free-wait boundary, the waiting fee, the caller, and the required state. |
 | Settlement | `withdraw` checks a zero balance in an implemented function. | The payout and reset-after-payment test is still `todo`. |
-| Not implemented | `cancel`, `confirmDropoff`, `dispute`, `claimNoShow`, `claimCompleted`, `expire`, `abandon`, `finalize`, `defaultRule`, and `rule` still revert with `NotImplemented`. | `contracts/contracts/Ride.sol`. |
-| Frontend | The page reads `getConfig` and `rideCount` from the deployed contract and builds successfully. | `frontend/src/App.tsx`. Passenger and driver transaction panels are `TODO`. |
-| Wallets and relay | Wallet connection and superseded-chain detection exist. Supabase is only shown as configured or not configured. | There is no live pickup address, chat, QR, or transaction UI. |
+| Not implemented | `confirmDropoff`, `dispute`, `claimNoShow`, `claimCompleted`, `abandon`, `finalize`, `defaultRule`, and `rule` still revert with `NotImplemented`. | `contracts/contracts/Ride.sol`. |
+| Frontend | Passenger panel (order, cancel, pickup QR, withdraw) and driver panel (accept, arrive, scan, cancel) send real transactions with readable errors. | `frontend/src/PassengerPanel.tsx`, `frontend/src/DriverPanel.tsx`. |
+| Wallets and relay | Wallet connection and superseded-chain detection exist. Supabase is only shown as configured or not configured. | No pickup address or chat relay yet (#25, #26). |
 | Deployment configuration | The live contract has a 10% fee, 9 USDC minimum driver net, 3 USDC driver bond, and the USDC address documented in the README. | The live `arbiter` and `treasury` are both `0x82AD84F84E5dBaF65b328448c61236F0dF209760`; the Safe 2-of-3 is not deployed or configured. |
 | Documentation | Architecture, contract specification, decisions, trust notes, and the decentralisation test exist. | Issue #5 is closed after PR #35; its roles and trust table, decentralisation test, and addresses are in the README on `origin/main`. |
 | Final demo | A placeholder exists. | `DEMO.md` still says it must be written before the final defence. |
-| CI | Contract tests and typecheck pass in this checkout. | On snapshot `bbb2fe8`, `npm test` reports 27 passing and 17 `todo`; `npm run typecheck` passes. The tests do not exercise the unimplemented transitions. |
+| CI | Contract tests, typecheck and frontend build pass on `main`. | 40 passing and 12 `todo`. The tests do not exercise the unimplemented transitions. |
 
 Therefore the #29 criterion "at least two working functions and a page that calls
 them" is only partly true: the deployed contract exposes working functions and
