@@ -15,6 +15,13 @@ The request-to-pickup half of a ride works end to end on Base Sepolia: the
 passenger orders and can cancel, the driver accepts, arrives and scans the QR,
 and the ride starts. Completion and disputes are not implemented yet.
 
+**Demo funds warning:** once a ride reaches `InProgress` on this immutable
+deployment, there is no implemented transition that releases its fare or the
+driver bond. Use only disposable testnet amounts for the live pickup sequence.
+Show an actual refund and withdrawal on a separate ride cancelled before
+pickup; a future code change requires a new deployment and cannot unlock a ride
+already started on this contract.
+
 | Area | Available in this snapshot | Evidence or limit |
 |---|---|---|
 | Testnet contract | `Ride` is deployed and verified at `0x4e9a3a44236eD8Fe5A641572977471a348EcC57a` on Base Sepolia (block 55408466). | Redeployed after #39, so it includes `startRide`, `cancel` and `expire`. |
@@ -45,6 +52,7 @@ on the contract. One short terminal segment at the end.
 
 - [ ] `frontend/.env.local` matches `.env.example` (address `0x4e9a...C57a`, block 55408466); `npm run dev` is running.
 - [ ] Passenger and driver are two different accounts, each with Base Sepolia ETH for gas and USDC from faucet.circle.com (about 1 USDC each is plenty: amounts are divided by 100 on the testnet).
+- [ ] Both presenters know the pickup ride's funds stay locked on this deployment; use disposable testnet amounts and reserve ride B for the withdrawal demo.
 - [ ] Ride B is prepared: accepted more than 1 minute ago (testnet `freeCancelWindow`), to show the paid cancellation. Accept it within 2 minutes of the request (testnet `acceptWindow`).
 - [ ] One full rehearsal of the sequence below on the testnet, then a fresh ride state.
 - [ ] Fallback ready: `npm run node` and `npm run deploy:local -- --reset` in `contracts/`, `.env.local` with `VITE_CHAIN_ID=31337`.
