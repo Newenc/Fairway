@@ -7,6 +7,8 @@ This note is the run sheet and the preparation checklist for issue
 Base Sepolia redeploy of 2026-11-06, not an aspirational version of it. Update
 the truth table if `main` changes before the defence. The defence must describe what is actually available on the day.
 
+For French oral practice, use the [likely jury questions and short answers](intermediate-defence-qa.fr.md).
+
 ## Current truth
 
 The request-to-pickup half of a ride works end to end on Base Sepolia: the
