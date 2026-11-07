@@ -15,6 +15,13 @@ The request-to-pickup half of a ride works end to end on Base Sepolia: the
 passenger orders and can cancel, the driver accepts, arrives and scans the QR,
 and the ride starts. Completion and disputes are not implemented yet.
 
+**Demo funds warning:** once a ride reaches `InProgress` on this immutable
+deployment, there is no implemented transition that releases its fare or the
+driver bond. Use only disposable testnet amounts for the live pickup sequence.
+Show an actual refund and withdrawal on a separate ride cancelled before
+pickup; a future code change requires a new deployment and cannot unlock a ride
+already started on this contract.
+
 | Area | Available in this snapshot | Evidence or limit |
 |---|---|---|
 | Testnet contract | `Ride` is deployed and verified at `0x4e9a3a44236eD8Fe5A641572977471a348EcC57a` on Base Sepolia (block 55408466). | Redeployed after #39, so it includes `startRide`, `cancel` and `expire`. |
@@ -45,6 +52,7 @@ on the contract. One short terminal segment at the end.
 
 - [ ] `frontend/.env.local` matches `.env.example` (address `0x4e9a...C57a`, block 55408466); `npm run dev` is running.
 - [ ] Passenger and driver are two different accounts, each with Base Sepolia ETH for gas and USDC from faucet.circle.com (about 1 USDC each is plenty: amounts are divided by 100 on the testnet).
+- [ ] Both presenters know the pickup ride's funds stay locked on this deployment; use disposable testnet amounts and reserve ride B for the withdrawal demo.
 - [ ] Ride B is prepared: accepted more than 1 minute ago (testnet `freeCancelWindow`), to show the paid cancellation. Accept it within 2 minutes of the request (testnet `acceptWindow`).
 - [ ] One full rehearsal of the sequence below on the testnet, then a fresh ride state.
 - [ ] Fallback ready: `npm run node` and `npm run deploy:local -- --reset` in `contracts/`, `.env.local` with `VITE_CHAIN_ID=31337`.
@@ -60,7 +68,7 @@ on the contract. One short terminal segment at the end.
 | 3:45-4:15 | Passenger | Status turns `Accepted` without reload; show the free-cancel countdown and the arrival deadline. | Every state comes from contract events, no server. |
 | 4:15-4:45 | Driver | "I'm here": `markArrived`. The passenger window shows the QR code. | Arriving after the promised deadline is impossible; anyone could then trigger `driverLate`. |
 | 4:45-5:30 | Driver | Paste a wrong secret: the transaction is refused with a readable sentence, no wallet popup. | The contract checks the hash commit; a guessed value fails. |
-| 5:30-6:30 | Driver | Scan the passenger's QR (or paste it): `startRide`, status `InProgress`, waiting fee shown. | Pickup proves the passenger was met, with a 32-byte secret instead of a PIN. |
+| 5:30-6:30 | Driver | Scan the passenger's QR (or paste it): `startRide`, status `InProgress`, waiting fee shown. | The secret authorizes pickup, but it does not prove physical identity. This demo ride's test funds remain locked on this deployment; a future deployment cannot release them. |
 | 6:30-7:45 | Passenger | On prepared ride B, cancel after the free window: the cancel fee (7.20 USDC in production, 0.072 on the testnet) to the driver, the rest back. Click Withdraw. | Pull payments: the contract credits balances, each person withdraws. |
 | 7:45-8:45 | Terminal | `npm test` in `contracts/`: 40 passing, 12 `todo`. | Each rule boundary is tested; the `todo` list is the remaining work. |
 | 8:45-10:00 | | Open `Ride.sol` on the `NotImplemented` functions and name their issues. | Completion (#17-#19), disputes (#23, #24), relay (#25). |
