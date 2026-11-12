@@ -41,6 +41,8 @@ This does not make Fairway trustless everywhere. The table above identifies the 
 - [Roles and trust](docs/roles-trust.md)
 - [Decentralisation test](docs/decentralisation-test.md)
 - [Decisions](docs/decisions.md)
+- [Security](docs/security.md): attack tests, Slither, threat model, invariants
+- [Gas report](docs/gas.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## Quick start

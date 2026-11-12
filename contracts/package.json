@@ -6,6 +6,7 @@
     "build": "hardhat build",
     "test": "hardhat test",
     "test:invariant": "forge test",
+    "test:gas": "hardhat test --gas-stats --build-profile production",
     "typecheck": "tsc --noEmit",
     "node": "hardhat node",
     "deploy:local": "hardhat ignition deploy ignition/modules/LocalRide.ts --network localhost",
