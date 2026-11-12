@@ -7,6 +7,7 @@ import { supabase } from "./lib/supabase";
 import { EXPLORER, short } from "./lib/tx";
 import { DriverPanel } from "./DriverPanel";
 import { PassengerPanel } from "./PassengerPanel";
+import { HistoryPanel } from "./HistoryPanel";
 
 function Wallet() {
   const { address, chainId } = useAccount();
@@ -85,6 +86,10 @@ export default function App() {
 
       <RideFeature title="Driver">
         <DriverPanel />
+      </RideFeature>
+
+      <RideFeature title="History">
+        <HistoryPanel />
       </RideFeature>
     </main>
   );
