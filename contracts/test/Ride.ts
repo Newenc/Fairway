@@ -44,10 +44,14 @@ describe("Ride", async function () {
   const ACCEPTED = 2;
   const ARRIVED = 3;
   const IN_PROGRESS = 4;
+  const CLAIMED = 5;
+  const COMPLETED = 7;
   const CANCELLED = 8;
   const PICKUP_SECRET = stringToHex("pickup secret", { size: 32 });
   const WRONG_PICKUP_SECRET = stringToHex("wrong pickup secret", { size: 32 });
   const COMMIT = keccak256(PICKUP_SECRET);
+  const TRACE_ROOT = keccak256(stringToHex("gps trace"));
+  const CLAIM_COMPLETED = 2;
 
   async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
     const usdc = await viem.deployContract("MockUSDC");
@@ -571,10 +575,118 @@ describe("Ride", async function () {
 
   describe("completion", function () {
     it.todo("confirmDropoff credits driver net + wait, fee to treasury, rest and bond back");
-    it.todo("claimCompleted opens the challenge window");
-    it.todo("finalize after challengeWindow executes the claim");
-    it.todo("finalize before challengeWindow reverts TooEarly");
-    it.todo("anyone can abandon after maxRideDuration with no claim");
+    // Started after 5 min of waiting, so waitFee is 2.1 USDC.
+    async function inProgress() {
+      const deployed = await deployFunded();
+      await request(deployed.ride);
+      await accept(deployed.ride);
+      await deployed.ride.write.markArrived([1n], { account: driver.account });
+      const { arrivedAt } = await deployed.ride.read.getRide([1n]);
+      await networkHelpers.time.setNextBlockTimestamp(BigInt(arrivedAt) + 5n * 60n);
+      await deployed.ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
+      const { startedAt } = await deployed.ride.read.getRide([1n]);
+      return { ...deployed, startedAt: BigInt(startedAt) };
+    }
+
+    async function claimed() {
+      const deployed = await inProgress();
+      await deployed.ride.write.claimCompleted([1n, TRACE_ROOT], { account: driver.account });
+      const { claimedAt } = await deployed.ride.read.getRide([1n]);
+      return { ...deployed, claimedAt: BigInt(claimedAt) };
+    }
+
+    it("claimCompleted opens the challenge window", async function () {
+      const { ride } = await inProgress();
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.claimCompleted([1n, TRACE_ROOT], { account: passenger.account }),
+        ride,
+        "NotDriver",
+        [getAddress(passenger.account.address)],
+      );
+      await viem.assertions.emitWithArgs(
+        ride.write.claimCompleted([1n, TRACE_ROOT], { account: driver.account }),
+        ride,
+        "Claimed",
+        [1n, CLAIM_COMPLETED, TRACE_ROOT],
+      );
+
+      const r = await ride.read.getRide([1n]);
+      assert.equal(r.status, CLAIMED);
+      assert.equal(r.claim, CLAIM_COMPLETED);
+      assert.equal(r.traceRoot, TRACE_ROOT);
+      assert.ok(r.claimedAt > 0n);
+    });
+
+    it("finalize after challengeWindow executes the claim", async function () {
+      const { ride, claimedAt } = await claimed();
+      const { challengeWindow } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(claimedAt + BigInt(challengeWindow));
+
+      await viem.assertions.emitWithArgs(
+        ride.write.finalize([1n], { account: stranger.account }),
+        ride,
+        "RideCompleted",
+        [1n, 23_100_000n, 2_000_000n, 4_900_000n],
+      );
+
+      assert.equal((await ride.read.getRide([1n])).status, COMPLETED);
+      assert.equal(await ride.read.owed([driver.account.address]), 23_100_000n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 2_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 4_900_000n);
+    });
+
+    it("finalize before challengeWindow reverts TooEarly", async function () {
+      const { ride, claimedAt } = await claimed();
+      const { challengeWindow } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(claimedAt + BigInt(challengeWindow) - 1n);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.finalize([1n], { account: stranger.account }),
+        ride,
+        "TooEarly",
+        [claimedAt + BigInt(challengeWindow)],
+      );
+      assert.equal((await ride.read.getRide([1n])).status, CLAIMED);
+    });
+
+    it("anyone can abandon after maxRideDuration with no claim", async function () {
+      const { ride, startedAt } = await inProgress();
+      const { maxRideDuration } = await ride.read.getConfig();
+      const availableAt = startedAt + BigInt(maxRideDuration);
+
+      await networkHelpers.time.setNextBlockTimestamp(availableAt - 1n);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.abandon([1n], { account: stranger.account }),
+        ride,
+        "TooEarly",
+        [availableAt],
+      );
+
+      await networkHelpers.time.setNextBlockTimestamp(availableAt);
+      await viem.assertions.emitWithArgs(
+        ride.write.abandon([1n], { account: stranger.account }),
+        ride,
+        "RideCancelled",
+        [1n, getAddress(stranger.account.address), BOND, FARE + MAX_WAIT],
+      );
+      assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT);
+      assert.equal(await ride.read.owed([driver.account.address]), BOND);
+    });
+
+    it("abandon is closed once the driver has claimed", async function () {
+      const { ride, startedAt } = await claimed();
+      const { maxRideDuration } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(startedAt + BigInt(maxRideDuration));
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.abandon([1n], { account: stranger.account }),
+        ride,
+        "WrongStatus",
+        [IN_PROGRESS, CLAIMED],
+      );
+    });
   });
 
   describe("disputes", function () {

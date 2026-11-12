@@ -243,10 +243,18 @@ contract Ride is ReentrancyGuard {
         revert NotImplemented();
     }
 
+    /// @notice The passenger stays silent at dropoff: the driver claims, the passenger can dispute until challengeWindow ends.
+    /// @param traceRoot Merkle root of the GPS trace, only used as dispute evidence; 0x0 until #28.
     function claimCompleted(uint256 rideId, bytes32 traceRoot) external {
-        rideId;
-        traceRoot;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.InProgress);
+        if (msg.sender != r.driver) revert NotDriver(msg.sender);
+
+        r.status = Status.Claimed;
+        r.claim = ClaimKind.Completed;
+        r.claimedAt = uint64(block.timestamp);
+        r.traceRoot = traceRoot;
+        emit Claimed(rideId, ClaimKind.Completed, traceRoot);
     }
 
     // Anyone, once a deadline has passed
@@ -273,14 +281,30 @@ contract Ride is ReentrancyGuard {
         emit RideCancelled(rideId, msg.sender, 0, refund);
     }
 
+    /// @notice The driver never ended the ride: after maxRideDuration the passenger is refunded and the driver gets the bond back.
     function abandon(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.InProgress);
+        Config storage c = _config;
+        uint64 availableAt = r.startedAt + c.maxRideDuration;
+        if (block.timestamp < availableAt) revert TooEarly(availableAt);
+
+        uint256 refund = r.fare + r.maxWaitFee;
+        r.status = Status.Cancelled;
+        owed[r.passenger] += refund;
+        owed[r.driver] += c.driverBond;
+        emit RideCancelled(rideId, msg.sender, c.driverBond, refund);
     }
 
+    /// @notice No dispute within challengeWindow: the claim executes.
     function finalize(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Claimed);
+        uint64 availableAt = r.claimedAt + _config.challengeWindow;
+        if (block.timestamp < availableAt) revert TooEarly(availableAt);
+
+        if (r.claim == ClaimKind.Completed) _payCompleted(rideId, r);
+        else _payNoShow(rideId, r);
     }
 
     function defaultRule(uint256 rideId) external {
@@ -332,6 +356,30 @@ contract Ride is ReentrancyGuard {
         r.status = Status.Cancelled;
         owed[r.passenger] += refund;
         emit RideCancelled(rideId, msg.sender, 0, refund);
+    }
+
+    /// @dev Driver: net + wait fee + bond. Treasury: fee. Passenger: the rest of fare + maxWaitFee.
+    function _payCompleted(uint256 rideId, RideData storage r) private {
+        uint256 fee = _fee(r.fare);
+        uint256 toDriver = r.driverNet + r.waitFee + _config.driverBond;
+        uint256 refund = r.fare + r.maxWaitFee - r.driverNet - r.waitFee - fee;
+        r.status = Status.Completed;
+        owed[r.driver] += toDriver;
+        owed[_config.treasury] += fee;
+        owed[r.passenger] += refund;
+        emit RideCompleted(rideId, toDriver, fee, refund);
+    }
+
+    /// @dev Driver: cancelFee (capped at what is locked) + bond. Passenger: the rest.
+    function _payNoShow(uint256 rideId, RideData storage r) private {
+        uint256 locked = r.fare + r.maxWaitFee;
+        uint256 fee = _config.cancelFee > locked ? locked : _config.cancelFee;
+        uint256 toDriver = fee + _config.driverBond;
+        uint256 refund = locked - fee;
+        r.status = Status.Cancelled;
+        owed[r.driver] += toDriver;
+        owed[r.passenger] += refund;
+        emit RideCancelled(rideId, msg.sender, toDriver, refund);
     }
 
     function _requireStatus(RideData storage r, Status expected) private view {
