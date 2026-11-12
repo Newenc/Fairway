@@ -83,3 +83,16 @@ Nothing to gain. `Ride` never reads a price, a token balance or a vote: every pa
 ### Arithmetic
 
 `requestRide` rejects `driverNet + fee > fare`, and `waitFee` is capped by `maxWaitFee`, so every refund (`fare + maxWaitFee - driverNet - waitFee - fee`) is non-negative and the money paid out of a ride never exceeds what it locked. The invariant tests of #7 will check this over random sequences of calls.
+
+## Invariant tests
+
+`contracts/invariant/` runs Foundry next to the Hardhat suite: `npm run test:invariant` in `contracts/` (needs [Foundry](https://getfoundry.sh)).
+A handler plays 4 actors who request, accept, arrive, start, claim, cancel, expire, time out, finalize, abandon and withdraw at random, with short (minutes) and long (hours) time jumps. Each run is 100 calls, 256 runs.
+
+| Invariant | Meaning |
+|---|---|
+| `invariant_balanceEqualsDebts` | The contract's USDC balance equals what it owes (`owed`) plus what unsettled rides still lock. No USDC is created, lost or stuck. |
+| `invariant_rideBounds` | Every ride keeps `waitFee <= maxWaitFee`, `driverNet + fee <= fare`, and a driver different from its passenger. |
+
+Checked by mutation: paying the driver 1 unit too much in `finalize`, or forgetting the driver's bond in `abandon`, both make `invariant_balanceEqualsDebts` fail.
+`dispute`, `rule` and `defaultRule` join the handler once #23 lands.
