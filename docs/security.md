@@ -32,3 +32,54 @@ No reentrancy, arbitrary send, unchecked transfer or access control finding.
 | `assembly` | OpenZeppelin `SafeERC20`, `StorageSlot` | Dismissed: audited library code. |
 | `pragma`, `solc-version` | OpenZeppelin interfaces (`>=0.4.16`, `>=0.6.2`, `^0.8.20`) | Dismissed: everything is compiled with 0.8.34, which has none of the listed bugs. |
 | `redundant-statements` | stubs of `confirmDropoff`, `claimNoShow`, `dispute`, `rule`, `defaultRule` | Temporary: they disappear when #17, #18 and #23 land. Rerun before the freeze. |
+
+## Threat model
+
+What an attacker can do against the deployed contract, beyond the roles table in the README.
+
+### Flash loan
+
+Nothing to gain. `Ride` never reads a price, a token balance or a vote: every payout is computed from the amounts stored with the ride when it was requested. Borrowing millions of USDC for one transaction changes none of them.
+
+### Front-running bot
+
+| Attack | Result |
+|---|---|
+| Copy the pickup secret from a pending `startRide` and send it first | Reverts `NotDriver`: only the ride's driver can start it (tested). |
+| Reuse a revealed secret on another ride | Reverts `BadPickupSecret`: each ride has its own random commit (tested). |
+| Two drivers race to accept the same ride | The first one wins, the second reverts `WrongStatus` and loses only gas: the bond is pulled only on success. |
+| Race a deadline (`acceptRide` against `expire`, `markArrived` against `driverLate`) | Each pair uses `<` on one side and `>=` on the other: at any timestamp exactly one of the two can succeed (tested at the boundary). |
+
+### Compromised key
+
+| Key | What the attacker can do | What it cannot do |
+|---|---|---|
+| Passenger | Cancel that passenger's open rides, withdraw that passenger's balance. | Touch another ride or another account's `owed`. |
+| Driver | Claim on that driver's rides, cancel them (losing the bond), withdraw that driver's balance. | Start a ride without the passenger's secret; a false claim can be disputed. |
+| Deployer | Nothing: the contract has no owner, setter, pause or upgrade. | Change the fee, the arbiter or any rule. |
+| Treasury | Withdraw the fees already credited. | Raise the fee or take anything else. |
+| Arbiter | Split disputed rides as it likes, within `ruleWindow`. | Rule a ride that is not disputed, or move money from another ride. Today the arbiter is one wallet (the deployer); a 2-of-3 Safe is planned (#24). |
+
+### Dishonest participants
+
+| Who | Attack | Bound |
+|---|---|---|
+| Driver | Marks arrival early to charge waiting time | Capped by `maxWaitFee`, which the passenger chose and saw when ordering. |
+| Driver | Accepts rides and never comes | `driverLate`: the passenger gets everything back plus the bond. |
+| Driver | Claims a ride that never happened | The passenger can dispute during `challengeWindow` (#23, design under review). |
+| Passenger | Never confirms the dropoff | `claimCompleted` then `finalize`: silence never blocks the payment. |
+| Passenger | Cancels after the driver drove to the pickup | `cancelFee` to the driver once `freeCancelWindow` is over. |
+| Passenger | Spams ride requests | Each request locks the passenger's own USDC; unaccepted ones expire. |
+
+### Infrastructure
+
+| Component | Risk | Bound |
+|---|---|---|
+| Base sequencer | Delays a transaction until a deadline passes | Transactions can be forced through L1 after about 12 h; production windows (24 h challenge, 72 h ruling) are longer. The 10 min demo windows are not. |
+| USDC (Circle) | Blacklists an address | Payments are pulled with `withdraw`: a blacklisted account blocks only its own withdrawal, never another ride's settlement. Circle freezing the contract itself would lock every ride. |
+| Relay (Supabase) | Drops the pickup address or chat | Off-chain only: funded rides still settle through the contract's deadlines. |
+| Public chain | Ride history is public | Addresses and ride outcomes are visible to anyone (the History panel shows it). The exact pickup address never goes on chain, only a 5 km geohash. |
+
+### Arithmetic
+
+`requestRide` rejects `driverNet + fee > fare`, and `waitFee` is capped by `maxWaitFee`, so every refund (`fare + maxWaitFee - driverNet - waitFee - fee`) is non-negative and the money paid out of a ride never exceeds what it locked. The invariant tests of #7 will check this over random sequences of calls.
