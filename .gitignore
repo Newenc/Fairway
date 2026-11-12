@@ -7,6 +7,10 @@ contracts/cache/
 contracts/types/
 contracts/coverage/
 
+# Foundry
+contracts/out/
+contracts/cache_forge/
+
 # Secrets
 .env
 .env.*

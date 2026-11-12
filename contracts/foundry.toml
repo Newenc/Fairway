@@ -1,0 +1,17 @@
+# Foundry runs only the invariant tests in invariant/; Hardhat keeps the rest.
+[profile.default]
+src = "contracts"
+test = "invariant"
+out = "out"
+cache_path = "cache_forge"
+libs = ["node_modules"]
+solc_version = "0.8.34"
+remappings = [
+  "@openzeppelin/=node_modules/@openzeppelin/",
+  "forge-std/=node_modules/forge-std/src/",
+]
+
+[invariant]
+runs = 256
+depth = 100
+fail_on_revert = false
