@@ -332,8 +332,8 @@ contract Ride is ReentrancyGuard {
     function _cancelAccepted(uint256 rideId, RideData storage r) private {
         Config storage c = _config;
         uint256 locked = r.fare + r.maxWaitFee;
-        uint256 toDriver;
-        uint256 refund;
+        uint256 toDriver = 0;
+        uint256 refund = 0;
         if (msg.sender == r.driver) {
             refund = locked + c.driverBond;
         } else if (msg.sender == r.passenger) {
