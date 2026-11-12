@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: #1f2937;
@@ -57,6 +57,8 @@ input { max-width: 100%; padding: 0.35rem; }
 .scanner { margin-top: 0.5rem; }
 .scanner-video { display: block; width: min(100%, 22rem); margin: 0.5rem 0; }
 .hidden { display: none; }
+.events { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.25rem 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
+.events li { border: 0; padding: 0; margin-right: 1rem; }
 
 /* Transaction status (TxStatus) */
 .tx { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; padding: 0.5rem 0.75rem; border-radius: 6px; background: #f1f5f9; }
