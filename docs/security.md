@@ -10,7 +10,7 @@
 | Replay a pickup secret already revealed on chain | `a secret already revealed on chain cannot start the same ride again` | The ride is `InProgress`, `startRide` needs `Arrived`. |
 | Reuse a revealed secret on another ride | `a secret revealed for one ride does not start another ride` | Each ride stores its own commit; the frontend draws a fresh random secret per ride. |
 | Copy the secret from the mempool and start the ride | `someone who copies the secret from the mempool cannot start the ride` | Only the ride's driver can call `startRide`. |
-| Arbiter rules on a ride that is not disputed | todo | Needs `rule` (#23). |
+| Forged voucher, voucher replayed on another ride, ride settled twice | todo | Needs `settle` (see [contract-spec.md](contract-spec.md)). |
 
 ## Slither
 
@@ -31,7 +31,7 @@ No reentrancy, arbitrary send, unchecked transfer or access control finding.
 | `timestamp` | every deadline check | Dismissed. Deadlines are minutes to hours; the Base sequencer can only skew `block.timestamp` by seconds, which moves a deadline by seconds and never moves money to a wrong party. |
 | `assembly` | OpenZeppelin `SafeERC20`, `StorageSlot` | Dismissed: audited library code. |
 | `pragma`, `solc-version` | OpenZeppelin interfaces (`>=0.4.16`, `>=0.6.2`, `^0.8.20`) | Dismissed: everything is compiled with 0.8.34, which has none of the listed bugs. |
-| `redundant-statements` | stubs of `confirmDropoff`, `claimNoShow`, `dispute`, `rule`, `defaultRule` | Temporary: they disappear when #17, #18 and #23 land. Rerun before the freeze. |
+| `redundant-statements` | stubs of `confirmDropoff`, `claimNoShow`, `dispute`, `rule`, `defaultRule` | Temporary: the first two disappear with #17 and #18, the dispute stubs are removed with the arbiter. Rerun before the freeze. |
 
 ## Threat model
 
@@ -55,10 +55,10 @@ Nothing to gain. `Ride` never reads a price, a token balance or a vote: every pa
 | Key | What the attacker can do | What it cannot do |
 |---|---|---|
 | Passenger | Cancel that passenger's open rides, withdraw that passenger's balance. | Touch another ride or another account's `owed`. |
-| Driver | Claim on that driver's rides, cancel them (losing the bond), withdraw that driver's balance. | Start a ride without the passenger's secret; a false claim can be disputed. |
+| Driver | Claim on that driver's rides, cancel them (losing the bond), withdraw that driver's balance. | Start a ride without the passenger's secret, or settle for more than a voucher says. |
 | Deployer | Nothing: the contract has no owner, setter, pause or upgrade. | Change the fee, the arbiter or any rule. |
 | Treasury | Withdraw the fees already credited. | Raise the fee or take anything else. |
-| Arbiter | Split disputed rides as it likes, within `ruleWindow`. | Rule a ride that is not disputed, or move money from another ride. Today the arbiter is one wallet (the deployer); a 2-of-3 Safe is planned (#24). |
+| Voucher key (planned) | Release that one ride's fare to its driver. | Touch another ride or pay anyone else. The arbiter role still in the deployed contract is removed by the pay-as-you-go design. |
 
 ### Dishonest participants
 
@@ -66,8 +66,8 @@ Nothing to gain. `Ride` never reads a price, a token balance or a vote: every pa
 |---|---|---|
 | Driver | Marks arrival early to charge waiting time | Capped by `maxWaitFee`, which the passenger chose and saw when ordering. |
 | Driver | Accepts rides and never comes | `driverLate`: the passenger gets everything back plus the bond. |
-| Driver | Claims a ride that never happened | The passenger can dispute during `challengeWindow` (#23, design under review). |
-| Passenger | Never confirms the dropoff | `claimCompleted` then `finalize`: silence never blocks the payment. |
+| Driver | Claims a ride that never happened | Today: `claimCompleted` then `finalize`, with no way to contest. Planned: paid only what the passenger's app signed (`settle`). |
+| Passenger | Never confirms the dropoff | Today: `claimCompleted` then `finalize`. Planned: the driver settles with the last voucher, and one unsigned tranche is burned so stopping early saves nothing. |
 | Passenger | Cancels after the driver drove to the pickup | `cancelFee` to the driver once `freeCancelWindow` is over. |
 | Passenger | Spams ride requests | Each request locks the passenger's own USDC; unaccepted ones expire. |
 
@@ -77,7 +77,7 @@ Nothing to gain. `Ride` never reads a price, a token balance or a vote: every pa
 |---|---|---|
 | Base sequencer | Delays a transaction until a deadline passes | Transactions can be forced through L1 after about 12 h; production windows (24 h challenge, 72 h ruling) are longer. The 10 min demo windows are not. |
 | USDC (Circle) | Blacklists an address | Payments are pulled with `withdraw`: a blacklisted account blocks only its own withdrawal, never another ride's settlement. Circle freezing the contract itself would lock every ride. |
-| Relay (Supabase) | Drops the pickup address or chat | Off-chain only: funded rides still settle through the contract's deadlines. |
+| Relay (Supabase) | Drops the pickup address, chat or vouchers | Off-chain only: it cannot forge a voucher, and funded rides still settle through the contract's deadlines. |
 | Public chain | Ride history is public | Addresses and ride outcomes are visible to anyone (the History panel shows it). The exact pickup address never goes on chain, only a 5 km geohash. |
 
 ### Arithmetic
@@ -95,4 +95,4 @@ A handler plays 4 actors who request, accept, arrive, start, claim, cancel, expi
 | `invariant_rideBounds` | Every ride keeps `waitFee <= maxWaitFee`, `driverNet + fee <= fare`, and a driver different from its passenger. |
 
 Checked by mutation: paying the driver 1 unit too much in `finalize`, or forgetting the driver's bond in `abandon`, both make `invariant_balanceEqualsDebts` fail.
-`dispute`, `rule` and `defaultRule` join the handler once #23 lands.
+`settle` and `contestNoShow` join the handler once they land; burned amounts count as debts (`owed[BURN]`).

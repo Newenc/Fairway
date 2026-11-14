@@ -12,7 +12,7 @@
 
 `Ride.sol` locks the fare, enforces the rules in [contract-spec.md](contract-spec.md) and pays out through `withdraw`. Nobody, the deployer included, can change the fee, block an account or move funds outside those rules.
 
-Stored per ride: amounts, timestamps, `pickupCommit`, and on a claim the Merkle root of the GPS trace. Never a position or an address in clear.
+Stored per ride: amounts, timestamps, `pickupCommit` and the address of the ride's voucher key. Never a position or an address in clear.
 
 Open requests are read from `RideRequested` events, filtered by their indexed pickup zone (5-character geohash).
 
@@ -20,8 +20,8 @@ Open requests are read from `RideRequested` events, filtered by their indexed pi
 
 | Piece | Holds | Can | Cannot |
 |---|---|---|---|
-| Supabase (relay) | exact pickup address, chat until pickup, encrypted GPS trace | read, delay or drop messages | move funds, sign for anyone |
-| Phones | pickup secret, GPS trace | show the secret as a QR code | |
+| Supabase (relay) | exact pickup address, chat until pickup, signed vouchers | read, delay or drop messages | move funds, sign for anyone |
+| Phones | pickup secret, voucher key, GPS positions | show the secret as a QR code | |
 | Frontend | nothing secret | build and send transactions | anything the wallet does not sign |
 
 If the relay goes down, rides already funded still end through the contract's deadlines.

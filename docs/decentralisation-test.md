@@ -12,4 +12,6 @@
 
 **Who cares:** drivers first (earnings, deactivation), then passengers (refunds).
 
-**Still trusted:** the arbiter for disputed rides only, Circle (can freeze USDC), the Base sequencer (liveness), the relay (availability of address and chat).
+**No arbiter:** a ride is paid tranche by tranche with vouchers the passenger's app signs; no human decides a disputed ride.
+
+**Still trusted:** Circle (can freeze USDC), the Base sequencer (liveness), the relay (availability of address, chat and vouchers).
