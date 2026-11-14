@@ -5,6 +5,7 @@ import { DEPLOY_BLOCK, RIDE_ADDRESS, ride } from "./lib/ride";
 import { rideHistory, type HistoryRide } from "./lib/history";
 import { EXPLORER } from "./lib/tx";
 import { CHAIN } from "./lib/wagmi";
+import { Chip, Status, type ChipKind } from "./ui";
 
 const OUTCOME: Record<HistoryRide["outcome"], string> = {
   open: "Open",
@@ -12,6 +13,8 @@ const OUTCOME: Record<HistoryRide["outcome"], string> = {
   cancelled: "Cancelled",
   "no-show": "No-show",
 };
+
+const CHIP: Record<HistoryRide["outcome"], ChipKind> = { open: "wait", paid: "done", cancelled: "off", "no-show": "off" };
 
 const EVENT: Record<string, string> = {
   RideRequested: "Requested",
@@ -51,35 +54,37 @@ export function HistoryPanel() {
   });
 
   return (
-    <section>
-      <h2>History</h2>
-      <p className="hint">Rebuilt only from the contract's events: there is no database of rides.</p>
-      {!address && <p>Connect a wallet to see its rides.</p>}
-      {history.error && <p className="bad" role="alert">{history.error.message}</p>}
-      {history.isLoading && <p>Reading events...</p>}
-      {history.data?.length === 0 && <p>No ride yet for this wallet.</p>}
-      <ul className="ride-list">
+    <>
+      <Status sub="Rebuilt from the contract's events only: there is no database of rides.">Your rides</Status>
+      {!address && <p className="hint">Connect a wallet to see its rides.</p>}
+      {history.error && <p className="hint bad" role="alert">{history.error.message}</p>}
+      {history.isLoading && <p className="hint">Reading the events...</p>}
+      {history.data?.length === 0 && <p className="hint">No ride yet for this wallet.</p>}
+      <ul className="list">
         {history.data?.map((r) => (
           <li key={r.id.toString()}>
-            <strong>
-              Ride #{r.id.toString()}: {OUTCOME[r.outcome]}
-            </strong>{" "}
-            as {r.role}
-            <div className="hint">
+            <div className="item-head">
+              <span>Ride {r.id.toString()}, as {r.role}</span>
+              <Chip kind={CHIP[r.outcome]}>{OUTCOME[r.outcome]}</Chip>
+            </div>
+            <p className="hint">
               {date(r.requestedAt)}, fare {usdc(r.fare)}
               <Amount r={r} />
-            </div>
+            </p>
             <ol className="events">
               {r.events.map((e) => (
                 <li key={`${e.txHash}-${e.eventName}`}>
-                  {EVENT[e.eventName] ?? e.eventName}{" "}
-                  {EXPLORER ? <a href={`${EXPLORER}/tx/${e.txHash}`} target="_blank" rel="noreferrer">tx</a> : <code>{e.txHash.slice(0, 10)}</code>}
+                  {EXPLORER ? (
+                    <a href={`${EXPLORER}/tx/${e.txHash}`} target="_blank" rel="noreferrer">{EVENT[e.eventName] ?? e.eventName}</a>
+                  ) : (
+                    EVENT[e.eventName] ?? e.eventName
+                  )}
                 </li>
               ))}
             </ol>
           </li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }

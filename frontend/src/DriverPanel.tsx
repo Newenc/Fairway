@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatUnits, hexToString, type Address, type Hex } from "viem";
+import { hexToString, type Address, type Hex } from "viem";
 import { useAccount, usePublicClient, useReadContract, useWatchContractEvent } from "wagmi";
 import { getAccount } from "wagmi/actions";
 import { CHAIN, config as wagmiConfig } from "./lib/wagmi";
@@ -9,6 +9,8 @@ import { reason } from "./lib/tx";
 import { useTx } from "./lib/useTx";
 import { TxStatus } from "./TxStatus";
 import { SecretScanner } from "./SecretScanner";
+import { Actions, Button, Chip, Note, Status } from "./ui";
+import { km, usdc } from "./ui/format";
 
 interface DriverRide {
   id: bigint;
@@ -133,44 +135,109 @@ export function DriverPanel() {
     await send("Start ride", { ...ride, address: RIDE_ADDRESS, functionName: "startRide", args: [id, value as Hex] }, address);
   }
 
+  if (!address) return <Status sub="Connect a wallet to accept rides.">Ready to drive?</Status>;
+  const maxEtaMinutes = Number(config.data?.maxEta ?? 0) / 60;
+
   return (
-    <section>
-      <h2>Driver</h2>
-      {!address && <p>Connect a driver wallet to accept a ride.</p>}
-      {address && chainId !== CHAIN.id && <p className="bad">Switch to {CHAIN.name} to send transactions.</p>}
-      <button type="button" onClick={() => void refresh()} disabled={loading || !RIDE_ADDRESS}>Refresh rides</button>
-      {loading && <p>Loading rides...</p>}
-      {listError && <p className="bad" role="alert">{listError}</p>}
+    <>
+      <Status sub={loading ? "Reading the rides..." : `${open.length} request${open.length === 1 ? "" : "s"} waiting for a driver.`}>
+        {mine.length > 0 ? "Your pickup" : "Open requests"}
+      </Status>
+      {chainId !== CHAIN.id && <Note>Switch your wallet to {CHAIN.name} to drive.</Note>}
+      {listError && <p className="hint bad" role="alert">{listError}</p>}
       <TxStatus state={tx.state} />
 
-      <h3>Open requests</h3>
-      {!loading && open.length === 0 && <p>No open requests available.</p>}
-      {expired.length > 0 && <p>{expired.length} request{expired.length === 1 ? " has" : "s have"} expired and cannot be accepted.</p>}
-      <label>ETA (minutes) <input type="number" min="1" max={Number(config.data?.maxEta ?? 0) / 60} step="1" value={etaMinutes} onChange={(event) => setEtaMinutes(Number(event.target.value))} /></label>
-      <ul className="ride-list">
-        {open.map((item) => <li key={item.id.toString()}>
-          <strong>Ride #{item.id.toString()}</strong> · zone {item.zone} · {(item.distance / 1000).toFixed(1)} km · driver net {formatUnits(item.driverNet, 6)} USDC
-          <button type="button" disabled={!canAct || !config.data || (address?.toLowerCase() === item.passenger.toLowerCase())} onClick={() => void accept(item.id)}>Accept</button>
-        </li>)}
+      {mine.length > 0 && (
+        <ul className="list">
+          {mine.map((item) => {
+            const key = item.id.toString();
+            const secret = secrets[key] ?? "";
+            return (
+              <li key={key}>
+                <div className="item-head">
+                  <span>Ride {key}, zone {item.zone}</span>
+                  <Chip kind="wait">{item.status === 2 ? "On your way" : "Waiting at the pickup"}</Chip>
+                </div>
+                {item.status === 2 && (
+                  <div className="item-actions">
+                    <Button
+                      kind="go"
+                      disabled={!canAct || BigInt(chainNow) >= item.arriveDeadline}
+                      onClick={() => { if (RIDE_ADDRESS) void send("Mark arrived", { ...ride, address: RIDE_ADDRESS, functionName: "markArrived", args: [item.id] }, address); }}
+                    >
+                      I'm at the pickup
+                    </Button>
+                    <Button
+                      kind="danger"
+                      disabled={!canAct}
+                      onClick={() => { if (RIDE_ADDRESS) void send("Cancel ride", { ...ride, address: RIDE_ADDRESS, functionName: "cancel", args: [item.id] }, address); }}
+                    >
+                      Cancel ride{config.data ? `, costs your ${usdc(config.data.driverBond)} bond` : ""}
+                    </Button>
+                  </div>
+                )}
+                {item.status === 3 && (
+                  <div className="item-actions">
+                    <SecretScanner
+                      disabled={!canAct}
+                      onSecret={(value) => {
+                        setSecrets((current) => ({ ...current, [key]: value }));
+                        void startRide(item.id, value);
+                      }}
+                    />
+                    <label className="field">
+                      Or paste the pickup code
+                      <input
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        placeholder="0x followed by 64 characters"
+                        value={secret}
+                        onChange={(event) => setSecrets((current) => ({ ...current, [key]: event.target.value.trim() }))}
+                      />
+                    </label>
+                    <Button disabled={!canAct || !/^0x[0-9a-fA-F]{64}$/.test(secret)} onClick={() => void startRide(item.id, secret)}>
+                      Start ride
+                    </Button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {mine.length > 0 && <h2 className="title">Open requests</h2>}
+      <label className="field">
+        Minutes you need to reach a pickup
+        <input type="number" min="1" max={maxEtaMinutes} step="1" value={etaMinutes} onChange={(event) => setEtaMinutes(Number(event.target.value))} />
+      </label>
+      {!loading && open.length === 0 && <p className="hint">No request right now. New ones appear here by themselves.</p>}
+      {expired.length > 0 && <p className="hint">{expired.length} older request{expired.length === 1 ? " has" : "s have"} expired.</p>}
+      <ul className="list">
+        {open.map((item) => (
+          <li key={item.id.toString()}>
+            <div className="item-head">
+              <span>You earn {usdc(item.driverNet)}</span>
+              <span>{km(item.distance)}</span>
+            </div>
+            <p className="hint">Ride {item.id.toString()}, pickup zone {item.zone}.</p>
+            <div className="item-actions">
+              <Button
+                kind="go"
+                disabled={!canAct || !config.data || address.toLowerCase() === item.passenger.toLowerCase()}
+                onClick={() => void accept(item.id)}
+              >
+                Accept{config.data ? `, lock a ${usdc(config.data.driverBond)} bond` : ""}
+              </Button>
+            </div>
+          </li>
+        ))}
       </ul>
 
-      <h3>My pickups</h3>
-      {mine.length === 0 && <p>No ride awaiting your arrival or pickup.</p>}
-      <ul className="ride-list">
-        {mine.map((item) => <li key={item.id.toString()}>
-          <strong>Ride #{item.id.toString()}</strong> · {item.status === 2 ? "Accepted" : "Arrived"} · zone {item.zone}
-          {item.status === 2 && <button type="button" disabled={!canAct || BigInt(chainNow) >= item.arriveDeadline} onClick={() => { if (RIDE_ADDRESS) void send("Mark arrived", { ...ride, address: RIDE_ADDRESS, functionName: "markArrived", args: [item.id] }, address); }}>I'm here</button>}
-          {item.status === 2 && <button type="button" disabled={!canAct} onClick={() => { if (RIDE_ADDRESS) void send("Cancel ride", { ...ride, address: RIDE_ADDRESS, functionName: "cancel", args: [item.id] }, address); }}>Cancel (you lose your bond{config.data ? ` of ${formatUnits(config.data.driverBond, 6)} USDC` : ""})</button>}
-          {item.status === 3 && <>
-            <SecretScanner disabled={!canAct} onSecret={(value) => {
-              setSecrets((current) => ({ ...current, [item.id.toString()]: value }));
-              void startRide(item.id, value);
-            }} />
-            <label>Pickup secret <input type="text" autoComplete="off" spellCheck={false} placeholder="0x followed by 64 hex characters" value={secrets[item.id.toString()] ?? ""} onChange={(event) => setSecrets((current) => ({ ...current, [item.id.toString()]: event.target.value.trim() }))} /></label>
-            <button type="button" disabled={!canAct || !/^0x[0-9a-fA-F]{64}$/.test(secrets[item.id.toString()] ?? "")} onClick={() => void startRide(item.id, secrets[item.id.toString()] ?? "")}>Start ride</button>
-          </>}
-        </li>)}
-      </ul>
-    </section>
+      <Actions>
+        <Button onClick={() => void refresh()} disabled={loading || !RIDE_ADDRESS}>Refresh rides</Button>
+      </Actions>
+    </>
   );
 }

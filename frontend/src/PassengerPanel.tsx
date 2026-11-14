@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { formatUnits, parseEventLogs, stringToHex, type Address } from "viem";
+import { parseEventLogs, stringToHex, type Address } from "viem";
 import { useAccount, usePublicClient, useReadContract, useWatchContractEvent } from "wagmi";
 import { CHAIN } from "./lib/wagmi";
-import { RIDE_ADDRESS, STATUS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
+import { RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
 import { rideAbi } from "./lib/ride.abi";
 import { short } from "./lib/tx";
 import { useTx, type Tx } from "./lib/useTx";
@@ -13,18 +13,12 @@ import { createVoucherKey } from "./lib/voucherKey";
 import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
 import { PickupQr } from "./PickupQr";
+import { Actions, Amount, Button, Note, Row, Rows, Status } from "./ui";
+import { amountOnly, clock, countdown, km, usdc } from "./ui/format";
 
 // Completed, Cancelled: nothing left to do on the ride itself.
-const FINAL = new Set([6, 7]);
-
-const usdc = (amount: bigint) =>
-  `${Number(formatUnits(amount, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC`;
-const clock = (seconds: bigint) =>
-  new Date(Number(seconds) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const countdown = (seconds: bigint) => {
-  const s = Number(seconds > 0n ? seconds : 0n);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
+const COMPLETED = 6;
+const FINAL = new Set([COMPLETED, 7]);
 
 export function PassengerPanel() {
   const { address, chainId } = useAccount();
@@ -56,22 +50,21 @@ export function PassengerPanel() {
     };
   }, [client, address]);
 
+  if (!address) return <Status sub="Connect a wallet to order a ride.">Where to?</Status>;
+
   return (
-    <section>
-      <h2>Passenger</h2>
-      {!address && <p>Connect a passenger wallet to order a ride.</p>}
-      {address && chainId !== CHAIN.id && <p className="bad">Switch to {CHAIN.name} to order.</p>}
-      {address &&
-        (rideId !== undefined ? (
-          <RideView id={rideId} tx={tx} onNewRide={() => { tx.reset(); setRideId(undefined); }} />
-        ) : lookedUp === address ? (
-          <OrderForm address={address} tx={tx} onOrdered={setRideId} />
-        ) : (
-          <p>Looking for your current ride...</p>
-        ))}
+    <>
+      {chainId !== CHAIN.id && <Note>Switch your wallet to {CHAIN.name} to order.</Note>}
+      {rideId !== undefined ? (
+        <RideView id={rideId} tx={tx} onNewRide={() => { tx.reset(); setRideId(undefined); }} />
+      ) : lookedUp === address ? (
+        <OrderForm address={address} tx={tx} onOrdered={setRideId} />
+      ) : (
+        <Status sub="Looking for your current ride...">One moment</Status>
+      )}
       <TxStatus state={tx.state} />
-      {address && <Refund address={address} tx={tx} />}
-    </section>
+      <Refund address={address} tx={tx} />
+    </>
   );
 }
 
@@ -119,7 +112,7 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
     // The secret is drawn and saved before anything is signed: losing it means the ride can never start.
     const secret = drawPickupSecret();
     if (!saveSecret(secret)) {
-      tx.fail("Order", "This browser cannot store the pickup secret (private window or blocked storage), so the ride could never start.");
+      tx.fail("Order", "This browser cannot store the pickup code (private window or blocked storage), so the ride could never start.");
       return;
     }
     // Same for the key that will sign this ride's payment vouchers.
@@ -160,74 +153,71 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
     if (requested) onOrdered(requested.args.rideId);
   }
 
+  const ready = fare !== undefined && settings.data !== undefined && distance !== undefined && !tooShort;
+
   return (
     <form className="order" onSubmit={(event) => { event.preventDefault(); void order(); }}>
+      <Status sub="The fare is locked in the contract and paid as the ride goes.">Where to?</Status>
       <datalist id="places">
         {PLACES.map((place) => <option key={place.name} value={place.name} />)}
       </datalist>
 
-      <label>
+      <label className="field">
         Pickup
-        <span className="row">
+        <span className="field-row">
           <input list="places" value={pickupText} onChange={(event) => setPickupText(event.target.value)} placeholder="A place, or lat, lng" autoComplete="off" />
-          <button type="button" onClick={locate} disabled={locating || !("geolocation" in navigator)}>
+          <Button small onClick={locate} disabled={locating || !("geolocation" in navigator)}>
             {locating ? "Locating..." : "Use my location"}
-          </button>
+          </Button>
         </span>
       </label>
       {locateError && <p className="hint bad">{locateError}</p>}
-      {pickupText && !pickup && <p className="hint bad">Pick a place from the list or type coordinates, e.g. 48.8156, 2.3631.</p>}
+      {pickupText && !pickup && <p className="hint bad">Pick a place from the list or type coordinates, for example 48.8156, 2.3631.</p>}
 
-      <label>
+      <label className="field">
         Destination
         <input list="places" value={destinationText} onChange={(event) => setDestinationText(event.target.value)} placeholder="A place, or lat, lng" autoComplete="off" />
       </label>
       {destinationText && !destination && <p className="hint bad">Pick a place from the list or type coordinates.</p>}
       {tooShort && <p className="hint bad">Pickup and destination are too close.</p>}
 
-      {settings.error && <p className="bad">Could not read the contract settings: {settings.error.message}</p>}
-      {fare && settings.data && distance !== undefined && !tooShort && (
+      {settings.error && <p className="hint bad">Could not read the contract settings: {settings.error.message}</p>}
+      {ready && (
         <>
-          <dl className="quote">
-            <dt>Distance</dt>
-            <dd>≈ {(distance / 1000).toFixed(1)} km</dd>
-            <dt>Fare</dt>
-            <dd>{usdc(fare.fare)}</dd>
-            <dt>Waiting fee, at most</dt>
-            <dd>
+          <Amount value={amountOnly(fare.fare)} label={`USDC for ${km(distance)}`} />
+          <Rows>
+            <Row label="Waiting fee, at most">
               {usdc(fare.maxWaitFee)}
               <small>
-                {usdc(settings.data.waitFeePerMinute)} per minute once the driver has waited {settings.data.freeWait / 60} min.
-                Whatever is not used comes back to you.
+                {usdc(settings.data.waitFeePerMinute)} per minute once the driver has waited {settings.data.freeWait / 60} min. What is not used comes back to you.
               </small>
-            </dd>
-            <dt>You lock now</dt>
-            <dd><strong>{usdc(fare.total)}</strong></dd>
-            <dt>Your driver earns</dt>
-            <dd>
+            </Row>
+            <Row label="You lock now">{usdc(fare.total)}</Row>
+            <Row label="Your driver earns">
               {usdc(fare.driverNet)}
               <small>the fare minus the {settings.data.feeBps / 100}% platform fee ({usdc(fare.fee)})</small>
-            </dd>
-            <dt>Public on chain</dt>
-            <dd>
-              zone <code>{zone}</code> (about 5 km) and the distance
+            </Row>
+            <Row label="Public on chain">
+              zone {zone} (about 5 km) and the distance
               <small>never your exact address</small>
-            </dd>
-          </dl>
+            </Row>
+          </Rows>
           <p className="hint">Until a driver accepts, you can cancel and get all {usdc(fare.total)} back.</p>
         </>
       )}
 
       {balance.data !== undefined && (
         <p className={fare && !enoughUsdc ? "hint bad" : "hint"}>
-          Your wallet: {usdc(balance.data)}
-          {fare && !enoughUsdc && ` — not enough for the ${usdc(fare.total)} to lock.`}
+          Your wallet holds {usdc(balance.data)}
+          {fare && !enoughUsdc ? `, not enough to lock ${usdc(fare.total)}.` : "."}
         </p>
       )}
-      <button type="submit" className="primary" disabled={!fare || tooShort || !enoughUsdc || tx.busy}>
-        Order{fare && !tooShort ? ` · lock ${usdc(fare.total)}` : ""}
-      </button>
-      {fare && !tooShort && <p className="hint">Your wallet asks you to approve USDC, then to order.</p>}
+      <Actions>
+        <Button kind="go" type="submit" disabled={!ready || !enoughUsdc || tx.busy}>
+          {ready ? `Order ride, lock ${usdc(fare.total)}` : "Order ride"}
+        </Button>
+      </Actions>
+      {ready && <p className="hint">Your wallet asks you to approve USDC, then to order.</p>}
     </form>
   );
 }
@@ -241,101 +231,121 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
   useWatchContractEvent({ ...ride, enabled: !!RIDE_ADDRESS, onLogs: () => { void data.refetch(); } });
 
   const r = data.data;
-  if (data.error) return <p className="bad">Could not read ride #{id.toString()}: {data.error.message}</p>;
-  if (!r || !settings.data || !RIDE_ADDRESS) return <p>Loading ride #{id.toString()}...</p>;
+  if (data.error) return <Status sub={data.error.message}>Could not read ride {id.toString()}</Status>;
+  if (!r || !settings.data || !RIDE_ADDRESS) return <Status sub={`Reading ride ${id.toString()}...`}>One moment</Status>;
   const rideAddress = RIDE_ADDRESS;
-  const status = STATUS[r.status] ?? "Unknown";
   const expiresAt = r.requestedAt + BigInt(settings.data.acceptWindow);
   const freeUntil = r.arrivedAt + BigInt(settings.data.freeWait);
   const freeCancelUntil = r.acceptedAt + BigInt(settings.data.freeCancelWindow);
+  const payableAt = r.claimedAt + BigInt(settings.data.challengeWindow);
   const locked = r.fare + r.maxWaitFee;
   const cancelFee = settings.data.cancelFee < locked ? settings.data.cancelFee : locked;
   const action = (label: string, functionName: "cancel" | "driverLate") =>
     tx.send(label, { ...ride, address: rideAddress, functionName, args: [id] }, { from: address });
 
+  const details = (
+    <>
+      <Amount value={amountOnly(locked)} label="USDC locked" />
+      <Rows>
+        <Row label="Fare">{usdc(r.fare)}</Row>
+        <Row label="Waiting fee, at most">{usdc(r.maxWaitFee)}</Row>
+        <Row label="Your driver earns">{usdc(r.driverNet)}</Row>
+        <Row label="Distance">{km(r.distance)}</Row>
+      </Rows>
+    </>
+  );
+
+  if (r.status === 1) {
+    const open = now < expiresAt;
+    return (
+      <>
+        <Status sub={open ? `The request ends at ${clock(expiresAt)} if nobody accepts.` : "Cancel to get your money back."}>
+          {open ? "Looking for a driver" : "No driver accepted in time"}
+        </Status>
+        {open && <Note>{countdown(expiresAt - now)} left for a driver to accept.</Note>}
+        {details}
+        <Actions>
+          <Button kind={open ? "quiet" : "go"} disabled={tx.busy} onClick={() => void action("Cancel", "cancel")}>
+            Cancel ride and get {usdc(locked)} back
+          </Button>
+        </Actions>
+      </>
+    );
+  }
+
+  if (r.status === 2) {
+    const late = now >= r.arriveDeadline;
+    const free = now < freeCancelUntil;
+    return (
+      <>
+        <Status sub={`Driver ${short(r.driver)} must arrive before ${clock(r.arriveDeadline)}.`}>
+          {late ? "Your driver is late" : "Driver on the way"}
+        </Status>
+        {!late && <Note>Arriving within {countdown(r.arriveDeadline - now)}.</Note>}
+        {details}
+        <Actions>
+          {late ? (
+            <Button kind="go" disabled={tx.busy} onClick={() => void action("Driver late", "driverLate")}>
+              Get {usdc(locked)} back and the driver's {usdc(settings.data.driverBond)} bond
+            </Button>
+          ) : (
+            <Button kind={free ? "quiet" : "danger"} disabled={tx.busy} onClick={() => void action("Cancel", "cancel")}>
+              {free ? `Cancel for free until ${clock(freeCancelUntil)}` : `Cancel ride, costs ${usdc(cancelFee)}`}
+            </Button>
+          )}
+        </Actions>
+      </>
+    );
+  }
+
+  if (r.status === 3) {
+    return (
+      <>
+        <Status sub="Show your code to the driver to start the ride.">Driver waiting at the pickup</Status>
+        <Note>
+          {now < freeUntil ? `Free waiting ends in ${countdown(freeUntil - now)}. Then ` : "Waiting now costs "}
+          {usdc(settings.data.waitFeePerMinute)} per minute, {usdc(r.maxWaitFee)} at most.
+        </Note>
+        <PickupQr commit={r.pickupCommit} />
+      </>
+    );
+  }
+
+  if (r.status === 4) {
+    return (
+      <>
+        <Status sub={`Started at ${clock(r.startedAt)}.`}>On the ride</Status>
+        <Amount value={amountOnly(r.fare)} label="USDC fare" />
+        <Rows>
+          <Row label="Waiting fee charged">{usdc(r.waitFee)}</Row>
+          <Row label="Your driver earns">{usdc(r.driverNet)}</Row>
+          <Row label="Distance">{km(r.distance)}</Row>
+        </Rows>
+      </>
+    );
+  }
+
+  if (r.status === 5) {
+    return (
+      <>
+        <Status sub={`Paid from ${clock(payableAt)} unless it is contested.`}>The driver asked to be paid</Status>
+        {details}
+      </>
+    );
+  }
+
   return (
-    <div className="ride">
-      <h3>
-        Ride #{id.toString()} <span className={`badge badge-${status.toLowerCase()}`}>{status}</span>
-      </h3>
-
-      {r.status === 1 && (
-        <>
-          <p>Waiting for a driver...</p>
-          {now < expiresAt ? (
-            <p className="hint">
-              The request expires at {clock(expiresAt)} (in {countdown(expiresAt - now)}) if nobody accepts.
-            </p>
-          ) : (
-            <p className="hint bad">No driver accepted in time. Cancel to get your money back.</p>
-          )}
-          <button type="button" disabled={tx.busy} onClick={() => void action("Cancel", "cancel")}>
-            Cancel ride and get {usdc(r.fare + r.maxWaitFee)} back
-          </button>
-        </>
-      )}
-
-      {r.status === 2 && (
-        <>
-          <p>Driver {short(r.driver)} accepted and must arrive before {clock(r.arriveDeadline)}.</p>
-          {now < r.arriveDeadline ? (
-            <>
-              <p className="hint">Arriving within {countdown(r.arriveDeadline - now)}.</p>
-              <button type="button" disabled={tx.busy} onClick={() => void action("Cancel", "cancel")}>
-                {now < freeCancelUntil
-                  ? `Cancel for free until ${clock(freeCancelUntil)}`
-                  : `Cancel and pay the driver ${usdc(cancelFee)}`}
-              </button>
-            </>
-          ) : (
-            <>
-              <p className="bad">Your driver is late.</p>
-              <button type="button" disabled={tx.busy} onClick={() => void action("Driver late", "driverLate")}>
-                Get my money back + the driver's {usdc(settings.data.driverBond)} bond
-              </button>
-            </>
-          )}
-        </>
-      )}
-
-      {r.status === 3 && (
-        <>
-          <p><strong>Your driver is here.</strong> Show them this code so they can start the ride.</p>
-          <p className="hint">
-            Waiting is free until {clock(freeUntil)}, then {usdc(settings.data.waitFeePerMinute)} per minute, at most{" "}
-            {usdc(r.maxWaitFee)}.
-          </p>
-          <PickupQr commit={r.pickupCommit} />
-        </>
-      )}
-
-      {r.status === 4 && (
-        <>
-          <p>Ride in progress since {clock(r.startedAt)}.</p>
-          <p className="hint">Waiting fee charged: {usdc(r.waitFee)}.</p>
-        </>
-      )}
-
-      {r.status === 5 && <p>This ride is {status.toLowerCase()}.</p>}
-
-      {FINAL.has(r.status) && (
-        <>
-          <p>This ride is {status.toLowerCase()}.</p>
-          <button type="button" onClick={onNewRide}>Order a new ride</button>
-        </>
-      )}
-
-      <dl className="quote">
-        <dt>Distance</dt>
-        <dd>≈ {(r.distance / 1000).toFixed(1)} km</dd>
-        <dt>Fare</dt>
-        <dd>{usdc(r.fare)}</dd>
-        <dt>Locked</dt>
-        <dd>{usdc(r.fare + r.maxWaitFee)}</dd>
-        <dt>Your driver earns</dt>
-        <dd>{usdc(r.driverNet)}</dd>
-      </dl>
-    </div>
+    <>
+      <Status sub={`Ride ${id.toString()} is closed.`}>{r.status === COMPLETED ? "Ride paid" : "Ride cancelled"}</Status>
+      <Rows>
+        <Row label="Fare">{usdc(r.fare)}</Row>
+        <Row label="Waiting fee charged">{usdc(r.waitFee)}</Row>
+        <Row label="Distance">{km(r.distance)}</Row>
+      </Rows>
+      <Actions>
+        <Button kind="go" onClick={onNewRide}>Order a new ride</Button>
+      </Actions>
+    </>
   );
 }
 
@@ -344,15 +354,19 @@ function Refund({ address, tx }: { address: Address; tx: Tx }) {
   if (!owed.data || !RIDE_ADDRESS) return null;
   const rideAddress = RIDE_ADDRESS;
   return (
-    <div className="refund">
-      <p>The contract owes you <strong>{usdc(owed.data)}</strong>.</p>
-      <button
-        type="button"
-        disabled={tx.busy}
-        onClick={() => void tx.send("Withdraw", { ...ride, address: rideAddress, functionName: "withdraw", args: [] }, { from: address })}
-      >
-        Withdraw to my wallet
-      </button>
-    </div>
+    <>
+      <h2 className="title">Money waiting for you</h2>
+      <Rows>
+        <Row label="The contract owes you">{usdc(owed.data)}</Row>
+      </Rows>
+      <div className="item-actions">
+        <Button
+          disabled={tx.busy}
+          onClick={() => void tx.send("Withdraw", { ...ride, address: rideAddress, functionName: "withdraw", args: [] }, { from: address })}
+        >
+          Withdraw {usdc(owed.data)} to my wallet
+        </Button>
+      </div>
+    </>
   );
 }

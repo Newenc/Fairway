@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toDataURL } from "qrcode";
 import type { Hex } from "viem";
 import { loadSecret } from "./lib/pickupSecret";
+import { Button } from "./ui";
 
 /** The passenger's pickup secret as a QR code for the driver to scan, and as text for the two-window demo. */
 export function PickupQr({ commit }: { commit: Hex }) {
@@ -22,9 +23,9 @@ export function PickupQr({ commit }: { commit: Hex }) {
 
   if (!secret) {
     return (
-      <p className="bad" role="alert">
-        This browser does not have the pickup secret for this ride. Open Fairway in the browser you ordered from:
-        without the secret the driver cannot start the ride.
+      <p className="hint bad" role="alert">
+        This browser does not have the pickup code for this ride. Open Fairway in the browser you ordered from:
+        without the code the driver cannot start the ride.
       </p>
     );
   }
@@ -40,12 +41,12 @@ export function PickupQr({ commit }: { commit: Hex }) {
   }
 
   return (
-    <div className="pickup-qr">
-      {image ? <img src={image} width={256} height={256} alt="Pickup QR code for your driver" /> : <p>Drawing the QR code...</p>}
+    <div className="qr">
+      {image ? <img src={image} width={256} height={256} alt="Pickup code for your driver" /> : <p className="hint">Drawing the code...</p>}
       <p className="hint">Only someone next to you can scan it. Do not send it to anyone.</p>
       <p className="secret-row">
         <code className="secret">{secret}</code>
-        <button type="button" onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</button>
+        <Button small onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>
       </p>
     </div>
   );

@@ -4,7 +4,7 @@ import type { TxState } from "./lib/useTx";
 
 function TxLink({ hash }: { hash: Hash }) {
   if (!EXPLORER) return <code title={hash}>{short(hash)}</code>;
-  return <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">View on Basescan</a>;
+  return <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer">View on the explorer</a>;
 }
 
 /** The status line under a panel's action buttons. Fed by useTx. */
@@ -15,12 +15,12 @@ export function TxStatus({ state }: { state: TxState }) {
     case "confirm":
       return <p className="tx tx-wait" role="status"><span className="spinner" aria-hidden /> {state.label}: confirm in your wallet</p>;
     case "pending":
-      return <p className="tx tx-wait" role="status"><span className="spinner" aria-hidden /> {state.label}: pending · <TxLink hash={state.hash} /></p>;
+      return <p className="tx tx-wait" role="status"><span className="spinner" aria-hidden /> {state.label}: waiting for the network. <TxLink hash={state.hash} /></p>;
     case "confirmed":
-      return <p className="tx tx-ok" role="status">✓ {state.label}: confirmed · <TxLink hash={state.hash} /></p>;
+      return <p className="tx tx-ok" role="status">{state.label}: done. <TxLink hash={state.hash} /></p>;
     case "cancelled":
       return <p className="tx" role="status">{state.label}: cancelled in your wallet.</p>;
     case "failed":
-      return <p className="tx tx-bad" role="alert">✗ {state.label} failed: {state.message}{state.hash && <> · <TxLink hash={state.hash} /></>}</p>;
+      return <p className="tx tx-bad" role="alert">{state.label} failed. {state.message}{state.hash && <> <TxLink hash={state.hash} /></>}</p>;
   }
 }
