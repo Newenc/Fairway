@@ -41,7 +41,9 @@ export function PassengerPanel() {
     let stopped = false;
     (async () => {
       const rides = await recentRides(client, rideAddress);
-      const mine = rides.find(({ data }) => data.passenger.toLowerCase() === address.toLowerCase() && !FINAL.has(data.status));
+      const mine = rides
+        .filter(({ data }) => data.passenger.toLowerCase() === address.toLowerCase() && !FINAL.has(data.status))
+        .sort((a, b) => (a.id > b.id ? -1 : 1))[0];
       if (mine && !stopped) setRideId(mine.id);
     })()
       .catch(() => {})
