@@ -57,7 +57,7 @@ a {
 }
 
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 /* Shell */
@@ -198,6 +198,8 @@ a {
 }
 
 .rows dt {
+  flex: none;
+  max-width: 55%;
   color: var(--muted);
 }
 
