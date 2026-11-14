@@ -10,10 +10,12 @@ import { useChainNow } from "./lib/useChainNow";
 import { PLACES, distanceMetres, geohash, parsePlace, quote } from "./lib/fare";
 import { drawPickupSecret, pickupCommit, saveSecret } from "./lib/pickupSecret";
 import { createVoucherKey } from "./lib/voucherKey";
+import { saveTrip } from "./lib/trip";
+import { CAN_SIMULATE, useVouchers } from "./lib/useVouchers";
 import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
 import { PickupQr } from "./PickupQr";
-import { Actions, Amount, Button, Note, Row, Rows, Status } from "./ui";
+import { Actions, Amount, Button, Note, Road, Row, Rows, Status } from "./ui";
 import { amountOnly, clock, countdown, km, usdc } from "./ui/format";
 
 // Completed, Cancelled: nothing left to do on the ride itself.
@@ -105,7 +107,7 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
   }
 
   async function order() {
-    if (!client || !pickup || !zone || !fare || distance === undefined || !RIDE_ADDRESS || !TOKEN_ADDRESS) return;
+    if (!client || !pickup || !destination || !zone || !fare || distance === undefined || !RIDE_ADDRESS || !TOKEN_ADDRESS) return;
     const rideAddress = RIDE_ADDRESS;
     const tokenAddress = TOKEN_ADDRESS;
 
@@ -121,6 +123,11 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
       tx.fail("Order", "This browser cannot store the ride's payment key (private window or blocked storage).");
       return;
     }
+    // Pickup and destination stay in this browser: the app measures the ride's progress from them.
+    saveTrip(voucherKey, {
+      pickup: { lat: pickup.lat, lng: pickup.lng },
+      destination: { lat: destination.lat, lng: destination.lng },
+    });
 
     let allowance: bigint;
     try {
@@ -313,15 +320,16 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
 
   if (r.status === 4) {
     return (
-      <>
-        <Status sub={`Started at ${clock(r.startedAt)}.`}>On the ride</Status>
-        <Amount value={amountOnly(r.fare)} label="USDC fare" />
-        <Rows>
-          <Row label="Waiting fee charged">{usdc(r.waitFee)}</Row>
-          <Row label="Your driver earns">{usdc(r.driverNet)}</Row>
-          <Row label="Distance">{km(r.distance)}</Row>
-        </Rows>
-      </>
+      <OnTheRide
+        rideAddress={rideAddress}
+        id={id}
+        passenger={r.passenger}
+        fare={r.fare}
+        waitFee={r.waitFee}
+        startedAt={r.startedAt}
+        voucherKey={r.voucherKey}
+        trancheBps={settings.data.trancheBps}
+      />
     );
   }
 
@@ -345,6 +353,74 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
       <Actions>
         <Button kind="go" onClick={onNewRide}>Order a new ride</Button>
       </Actions>
+    </>
+  );
+}
+
+interface OnTheRideProps {
+  rideAddress: Address;
+  id: bigint;
+  passenger: Address;
+  fare: bigint;
+  waitFee: bigint;
+  startedAt: bigint;
+  voucherKey: Address;
+  trancheBps: number;
+}
+
+/** The ride pays itself: the app signs one more tranche each time the car gets closer to the destination. */
+function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, voucherKey, trancheBps }: OnTheRideProps) {
+  const pay = useVouchers({ rideAddress, rideId: id, passenger, fare, voucherKey, trancheBps, active: true });
+  const done = pay.signedAmount >= fare;
+
+  return (
+    <>
+      <Status
+        sub={
+          pay.cannotSign
+            ? "This browser cannot pay this ride as it goes."
+            : pay.paused
+              ? "Payments are stopped. Your driver sees it."
+              : `Started at ${clock(startedAt)}. You pay as the car gets closer.`
+        }
+      >
+        {done ? "You have arrived" : "On the ride"}
+      </Status>
+      <Road signed={pay.tranches} total={pay.totalTranches} />
+      <Amount value={amountOnly(pay.signedAmount)} label={`of ${usdc(fare)} paid`} />
+      <Rows>
+        <Row label="Still locked">{usdc(fare - pay.signedAmount)}</Row>
+        <Row label="Waiting fee charged">{usdc(waitFee)}</Row>
+      </Rows>
+
+      {pay.cannotSign && (
+        <Note>Open Fairway in the browser you ordered from, or confirm the drop-off with your wallet at the destination.</Note>
+      )}
+      {pay.gpsError && <p className="hint bad" role="alert">Location unavailable: {pay.gpsError} Payments wait until it is back.</p>}
+      {pay.delivered === false && <p className="hint">The relay is not connected: your driver cannot see these payments yet.</p>}
+
+      {CAN_SIMULATE && !pay.cannotSign && (
+        pay.simulated === undefined ? (
+          <div className="item-actions">
+            <Button small onClick={() => pay.setSimulated(0)}>Simulate the trip instead of using GPS</Button>
+          </div>
+        ) : (
+          <label className="field">
+            Simulated position: {Math.round(pay.simulated * 100)}% of the way
+            <input type="range" min="0" max="100" step="1" value={Math.round(pay.simulated * 100)} onChange={(event) => pay.setSimulated(Number(event.target.value) / 100)} />
+          </label>
+        )
+      )}
+
+      {!pay.cannotSign && !done && (
+        <Actions>
+          {pay.paused ? (
+            <Button kind="go" onClick={() => pay.setPaused(false)}>Resume paying</Button>
+          ) : (
+            <Button kind="danger" onClick={() => pay.setPaused(true)}>Stop paying</Button>
+          )}
+        </Actions>
+      )}
     </>
   );
 }

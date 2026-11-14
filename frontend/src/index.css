@@ -359,6 +359,14 @@ a {
   font-weight: 400;
 }
 
+.field input[type="range"] {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--go);
+}
+
 .field-row {
   display: flex;
   gap: 8px;
