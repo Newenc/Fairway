@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairway visual identity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --asphalt: #16202b;
+    --asphalt-2: #1f2c3a;
+    --asphalt-3: #3a4756;
+    --paper: #fbfcfa;
+    --mist: #eef1ec;
+    --line: #d9ded8;
+    --slate: #5e6b76;
+    --lane: #0f6b4f;
+    --lane-bright: #45c596;
+    --marking: #f2c230;
+    --stop: #c2362b;
+    --stop-bright: #ff8a7a;
+
+    --bg: var(--paper);
+    --surface: var(--mist);
+    --text: var(--asphalt);
+    --muted: var(--slate);
+    --rule: var(--line);
+    --go: var(--lane);
+    --on-go: #fff;
+    --danger: var(--stop);
+  }
+  .driver {
+    --bg: var(--asphalt);
+    --surface: var(--asphalt-2);
+    --text: #f3f5f2;
+    --muted: #a7b2bc;
+    --rule: var(--asphalt-3);
+    --go: var(--lane-bright);
+    --on-go: var(--asphalt);
+    --danger: var(--stop-bright);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Overpass", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.45;
+    color: var(--asphalt);
+    background: #dfe4de;
+    font-variant-numeric: tabular-nums;
+  }
+  .page { max-width: 1120px; margin: 0 auto; padding: 40px 24px 64px; }
+  h1 { font-size: 40px; font-weight: 800; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .page > p { margin: 0 0 32px; max-width: 60ch; color: #3b4853; }
+  h2 { font-size: 21px; font-weight: 800; margin: 48px 0 16px; }
+
+  /* phones */
+  .phones { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+  .phone {
+    width: 360px; min-height: 640px; border-radius: 28px; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column;
+    outline: 1px solid rgba(22, 32, 43, 0.18);
+  }
+  .bar { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 8px; }
+  .mark { font-weight: 800; font-size: 21px; letter-spacing: -0.01em; }
+  .wallet { font-size: 13px; color: var(--muted); border: 1px solid var(--rule); border-radius: 999px; padding: 4px 10px; }
+  .roles { display: flex; margin: 8px 16px 0; background: var(--surface); border-radius: 12px; padding: 4px; }
+  .roles span { flex: 1; text-align: center; padding: 8px 0; border-radius: 9px; font-weight: 600; font-size: 15px; color: var(--muted); }
+  .roles .on { background: var(--bg); color: var(--text); }
+
+  .now { padding: 24px 16px 0; }
+  .status { font-size: 28px; font-weight: 800; line-height: 1.15; margin: 0; }
+  .sub { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
+
+  /* the road: signature element, same in both spaces */
+  .road { margin: 24px 16px 0; background: var(--asphalt); border-radius: 12px; padding: 24px 14px 14px; }
+  .driver .road { background: #0e151d; }
+  .dashes { display: flex; gap: 4px; }
+  .dashes i { flex: 1; height: 12px; border-radius: 3px; background: var(--asphalt-3); }
+  .dashes i.signed { background: var(--marking); }
+  .ends { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; color: #a7b2bc; }
+
+  .money { padding: 24px 16px 0; }
+  .amount { font-size: 40px; font-weight: 800; line-height: 1; margin: 0; }
+  .amount small { font-size: 17px; font-weight: 600; color: var(--muted); }
+  .rows { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--rule); }
+  .rows li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 15px; }
+  .rows li span:first-child { color: var(--muted); }
+
+  .actions { margin-top: auto; padding: 16px; display: grid; gap: 8px; }
+  .btn { font: inherit; font-weight: 800; border-radius: 12px; padding: 14px 16px; border: 0; text-align: center; min-height: 52px; }
+  .btn-go { background: var(--go); color: var(--on-go); }
+  .btn-quiet { background: transparent; color: var(--text); border: 1px solid var(--rule); font-weight: 600; }
+  .btn-danger { background: transparent; color: var(--danger); font-weight: 600; min-height: 44px; padding: 10px; }
+  .note { margin: 0 16px; padding: 12px 14px; border-radius: 12px; background: var(--marking); color: var(--asphalt); font-size: 15px; font-weight: 600; }
+
+  /* reference */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .swatch { border-radius: 12px; overflow: hidden; background: var(--paper); outline: 1px solid rgba(22,32,43,0.12); }
+  .swatch b { display: block; height: 72px; }
+  .swatch div { padding: 10px 12px; font-size: 13px; line-height: 1.35; }
+  .swatch strong { display: block; font-size: 15px; }
+  .type { background: var(--paper); border-radius: 12px; padding: 24px; outline: 1px solid rgba(22,32,43,0.12); }
+  .type p { margin: 0 0 12px; display: flex; gap: 24px; align-items: baseline; }
+  .type p:last-child { margin: 0; }
+  .type span { width: 150px; flex: none; font-size: 13px; color: var(--slate); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; }
+  .chip.wait { background: var(--marking); color: var(--asphalt); }
+  .chip.move { background: var(--asphalt); color: #fff; }
+  .chip.done { background: var(--lane); color: #fff; }
+  .chip.off { background: var(--mist); color: var(--slate); outline: 1px solid var(--line); }
+  .chip.bad { background: var(--stop); color: #fff; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Fairway visual identity</h1>
+  <p>The fare is a road with twenty dashes. Each dash turns yellow when the passenger's app signs one more tranche. The passenger space is daylight, the driver space is a dashboard at night.</p>
+
+  <div class="phones">
+    <div class="phone">
+      <div class="bar"><span class="mark">Fairway</span><span class="wallet">0x7099...79C8</span></div>
+      <div class="roles"><span class="on">Passenger</span><span>Driver</span></div>
+      <div class="now">
+        <p class="status">On the ride</p>
+        <p class="sub">Started at 14:32. You pay as the car gets closer.</p>
+      </div>
+      <div class="road">
+        <div class="dashes">
+          <i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="ends"><span>Pickup</span><span>Destination</span></div>
+      </div>
+      <div class="money">
+        <p class="amount">14.00 <small>of 20.00 USDC paid</small></p>
+        <ul class="rows">
+          <li><span>Still locked</span><span>6.00 USDC</span></li>
+          <li><span>Waiting fee</span><span>0.00 USDC</span></li>
+        </ul>
+      </div>
+      <div class="actions">
+        <button class="btn btn-go">I've arrived, pay the full fare</button>
+        <button class="btn btn-danger">Stop paying</button>
+      </div>
+    </div>
+
+    <div class="phone driver">
+      <div class="bar"><span class="mark">Fairway</span><span class="wallet">0x3C44...93BC</span></div>
+      <div class="roles"><span>Passenger</span><span class="on">Driver</span></div>
+      <div class="now">
+        <p class="status">Driving to destination</p>
+        <p class="sub">Last voucher received 20 seconds ago.</p>
+      </div>
+      <div class="road">
+        <div class="dashes">
+          <i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i class="signed"></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="ends"><span>Pickup</span><span>Destination</span></div>
+      </div>
+      <div class="money">
+        <p class="amount">14.00 <small>of 20.00 USDC signed</small></p>
+        <ul class="rows">
+          <li><span>You receive now</span><span>12.60 USDC</span></li>
+          <li><span>Platform fee</span><span>1.40 USDC</span></li>
+          <li><span>Destroyed if you stop here</span><span>1.00 USDC</span></li>
+        </ul>
+      </div>
+      <div class="actions">
+        <button class="btn btn-go">Get paid 12.60 USDC</button>
+        <button class="btn btn-quiet">Ask the passenger to reopen the app</button>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="bar"><span class="mark">Fairway</span><span class="wallet">0x7099...79C8</span></div>
+      <div class="roles"><span class="on">Passenger</span><span>Driver</span></div>
+      <div class="now">
+        <p class="status">Driver waiting at the pickup</p>
+        <p class="sub">Show your code to start the ride.</p>
+      </div>
+      <div style="margin-top:24px"><div class="note">Free waiting ends in 1:12. Then 0.70 USDC per minute, 7.00 USDC at most.</div></div>
+      <div class="money">
+        <p class="amount">27.00 <small>USDC locked</small></p>
+        <ul class="rows">
+          <li><span>Fare</span><span>20.00 USDC</span></li>
+          <li><span>Waiting fee cap</span><span>7.00 USDC</span></li>
+          <li><span>Driver arrived</span><span>14:28</span></li>
+        </ul>
+      </div>
+      <div class="actions">
+        <button class="btn btn-go">Show pickup code</button>
+        <button class="btn btn-danger">Cancel ride, costs 7.20 USDC</button>
+      </div>
+    </div>
+  </div>
+
+  <h2>Colours</h2>
+  <div class="grid">
+    <div class="swatch"><b style="background:#16202b"></b><div><strong>Asphalt</strong>#16202B<br>Text, the road, driver background</div></div>
+    <div class="swatch"><b style="background:#fbfcfa"></b><div><strong>Paper</strong>#FBFCFA<br>Passenger background</div></div>
+    <div class="swatch"><b style="background:#eef1ec"></b><div><strong>Mist</strong>#EEF1EC<br>Quiet surfaces</div></div>
+    <div class="swatch"><b style="background:#0f6b4f"></b><div><strong>Lane</strong>#0F6B4F<br>The one main action, money received</div></div>
+    <div class="swatch"><b style="background:#f2c230"></b><div><strong>Marking</strong>#F2C230<br>Signed tranches, time running</div></div>
+    <div class="swatch"><b style="background:#c2362b"></b><div><strong>Stop</strong>#C2362B<br>Errors, costly actions, destroyed money</div></div>
+    <div class="swatch"><b style="background:#5e6b76"></b><div><strong>Slate</strong>#5E6B76<br>Secondary text</div></div>
+  </div>
+
+  <h2>Type: Overpass, the open typeface drawn from road signs</h2>
+  <div class="type">
+    <p><span>Amount, 40 / 800</span><b style="font-size:40px;font-weight:800;line-height:1">18.00 USDC</b></p>
+    <p><span>Status, 28 / 800</span><b style="font-size:28px;font-weight:800;line-height:1.15">Driver on the way</b></p>
+    <p><span>Title, 21 / 800</span><b style="font-size:21px;font-weight:800">Your rides</b></p>
+    <p><span>Body, 17 / 400</span><span style="font-size:17px;width:auto;color:inherit">The driver must arrive before 14:32.</span></p>
+    <p><span>Detail, 15 / 400</span><span style="font-size:15px;width:auto;color:inherit">Free waiting 2 minutes, then 0.70 USDC per minute.</span></p>
+    <p><span>Small, 13 / 600</span><span style="font-size:13px;font-weight:600;width:auto;color:inherit">View on the explorer</span></p>
+  </div>
+
+  <h2>Ride status</h2>
+  <div class="chips">
+    <span class="chip wait">Looking for a driver</span>
+    <span class="chip wait">Driver on the way</span>
+    <span class="chip move">On the ride</span>
+    <span class="chip done">Paid</span>
+    <span class="chip off">Cancelled</span>
+    <span class="chip bad">Driver late</span>
+  </div>
+</div>
+</body>
+</html>

@@ -38,6 +38,7 @@ This does not make Fairway trustless everywhere. The table above identifies the 
 
 - [Architecture](docs/architecture.md)
 - [Contract spec](docs/contract-spec.md): states, functions, deadlines
+- [Visual identity](docs/design.md): colours, type, layout, wording
 - [Roles and trust](docs/roles-trust.md)
 - [Decentralisation test](docs/decentralisation-test.md)
 - [Decisions](docs/decisions.md)
