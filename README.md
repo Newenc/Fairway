@@ -22,7 +22,7 @@ This table describes the intended complete lifecycle; the implementation status 
 | Base sequencer | Order and include transactions. | Can delay or reorder transactions, but cannot forge a user's signed transaction or change the contract rules. | Transactions wait until sequencing resumes. |
 | Circle (USDC issuer) | Issue and freeze USDC. | Can freeze token transfers, including USDC held by the escrow. | The contract cannot override a token-level freeze. |
 
-The current Base Sepolia deployment predates this design: it still has an arbiter role, assigned with the deployer and treasury roles to the same address. The limits above apply to each role separately.
+The current Base Sepolia deployment predates this design and its ABI: it still has an arbiter role, assigned with the deployer and treasury roles to the same address. The frontend on `main` needs a redeployment, or a local node. The limits above apply to each role separately.
 
 The remaining settlement rules and amounts are defined in the [contract spec](docs/contract-spec.md).
 

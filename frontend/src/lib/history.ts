@@ -16,7 +16,7 @@ type RawLog = { blockNumber: bigint; logIndex: number; txHash: Hex; timestamp?: 
 type Decoded = ReturnType<typeof decodeEventLog<typeof rideAbi>>;
 export type RideEvent = Decoded & { blockNumber: bigint; txHash: Hex; timestamp?: number };
 
-export type Outcome = "open" | "paid" | "cancelled" | "no-show" | "disputed" | "ruled";
+export type Outcome = "open" | "paid" | "cancelled" | "no-show";
 
 export type HistoryRide = {
   id: bigint;
@@ -132,7 +132,5 @@ function settle(events: RideEvent[], role: HistoryRide["role"], deposit: bigint)
     const outcome = last.eventName === "RideCompleted" ? "paid" : noShow ? "no-show" : "cancelled";
     return { outcome, amount };
   }
-  if (last.eventName === "Disputed") return { outcome: "disputed" };
-  if (last.eventName === "Ruled") return { outcome: "ruled" };
   return { outcome: "open" };
 }

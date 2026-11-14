@@ -22,13 +22,13 @@ const status = (value: unknown) => STATUS[Number(value)] ?? `status ${String(val
  */
 const RIDE_ERRORS: Record<RideErrorName, (args: readonly unknown[]) => string> = {
   BadPickupSecret: () => "Wrong pickup secret: scan the passenger's QR code again.",
+  BadTranche: ([trancheBps]) => `A tranche of ${Number(trancheBps) / 100}% of the fare is not allowed.`,
   EtaTooLong: ([, maximum]) => `ETA too long: ${Number(maximum) / 60} minutes at most.`,
   FeeTooHigh: ([feeBps]) => `Platform fee of ${Number(feeBps) / 100}% is above the 15% cap.`,
   NetAboveFare: ([driverNet, fare]) =>
     `The driver cannot earn ${usdc(driverNet)} on a ${usdc(fare)} fare once the platform fee is taken.`,
   NetBelowMinimum: ([driverNet, minimum]) =>
     `The driver would earn ${usdc(driverNet)}, below the ${usdc(minimum)} minimum per ride.`,
-  NotArbiter: () => "Only the arbiter can rule on a dispute.",
   NotDriver: () => "Only the driver who accepted this ride can do this.",
   NotImplemented: () => "This action is not available in this version of the contract yet.",
   NotPassenger: () => "Only the passenger who ordered this ride can do this.",

@@ -6,9 +6,9 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /// @title Fairway ride escrow
-/// @notice Holds each ride's fare until the ride is confirmed, timed out or ruled on.
-/// @dev Skeleton: state machine, storage, events and errors are fixed; function bodies are TODO.
-///      See docs/contract-spec.md for the expected behaviour of every function.
+/// @notice Holds each ride's fare until the ride is settled, confirmed or timed out. No arbiter:
+///         the passenger's app signs vouchers during the ride and the driver settles with the last one.
+/// @dev See docs/contract-spec.md for the expected behaviour of every function.
 contract Ride is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
@@ -19,10 +19,8 @@ contract Ride is ReentrancyGuard {
         Arrived,
         InProgress,
         Claimed,
-        Disputed,
         Completed,
-        Cancelled,
-        Resolved
+        Cancelled
     }
 
     enum ClaimKind {
@@ -33,12 +31,11 @@ contract Ride is ReentrancyGuard {
 
     /// @dev Set once in the constructor; there is no setter.
     struct Config {
-        address arbiter;
         address treasury;
         uint16 feeBps;
+        uint16 trancheBps;
         uint256 minDriverNet;
         uint256 driverBond;
-        uint256 disputeBond;
         uint256 cancelFee;
         uint256 waitFeePerMinute;
         uint32 acceptWindow;
@@ -46,34 +43,36 @@ contract Ride is ReentrancyGuard {
         uint32 freeWait;
         uint32 noShowWait;
         uint32 challengeWindow;
-        uint32 ruleWindow;
         uint32 maxRideDuration;
         uint32 maxEta;
     }
 
+    /// @dev Field order packs the struct: requestRide writes 7 slots, the timestamps of a ride share one.
     struct RideData {
         address passenger;
+        bytes5 pickupZone;
         address driver;
         Status status;
         ClaimKind claim;
+        uint64 acceptedAt;
         uint256 fare;
         uint256 driverNet;
         uint256 maxWaitFee;
         uint256 waitFee;
         bytes32 pickupCommit;
         bytes32 traceRoot;
-        bytes5 pickupZone;
-        uint32 distance;
+        address voucherKey;
         uint64 requestedAt;
-        uint64 acceptedAt;
+        uint32 distance;
         uint64 arriveDeadline;
         uint64 arrivedAt;
         uint64 startedAt;
         uint64 claimedAt;
-        uint64 disputedAt;
     }
 
     uint16 public constant MAX_FEE_BPS = 1_500;
+    /// @dev Nobody holds this key: what is credited to it stays in the contract forever.
+    address public constant BURN = 0x000000000000000000000000000000000000dEaD;
 
     IERC20 public immutable token;
     Config private _config;
@@ -83,6 +82,7 @@ contract Ride is ReentrancyGuard {
     mapping(address account => uint256) public owed;
 
     /// @dev pickupZone is a 5-character geohash (about 5 km), indexed so drivers can filter by zone.
+    ///      voucherKey is the key the passenger's app uses to sign this ride's vouchers.
     event RideRequested(
         uint256 indexed rideId,
         address indexed passenger,
@@ -90,7 +90,8 @@ contract Ride is ReentrancyGuard {
         uint256 fare,
         uint256 driverNet,
         uint256 maxWaitFee,
-        uint32 distance
+        uint32 distance,
+        address voucherKey
     );
     event RideAccepted(uint256 indexed rideId, address indexed driver, uint64 arriveDeadline);
     event DriverArrived(uint256 indexed rideId, uint64 arrivedAt);
@@ -98,18 +99,16 @@ contract Ride is ReentrancyGuard {
     event RideCompleted(uint256 indexed rideId, uint256 toDriver, uint256 fee, uint256 refund);
     event RideCancelled(uint256 indexed rideId, address indexed by, uint256 toDriver, uint256 refund);
     event Claimed(uint256 indexed rideId, ClaimKind kind, bytes32 traceRoot);
-    event Disputed(uint256 indexed rideId, bytes32 evidenceHash);
-    event Ruled(uint256 indexed rideId, uint16 driverShareBps, bool byDefault);
     event Withdrawn(address indexed account, uint256 amount);
 
     error ZeroAddress();
     error FeeTooHigh(uint16 feeBps);
+    error BadTranche(uint16 trancheBps);
     error NetBelowMinimum(uint256 driverNet, uint256 minimum);
     error NetAboveFare(uint256 driverNet, uint256 fare);
     error WrongStatus(Status expected, Status actual);
     error NotPassenger(address caller);
     error NotDriver(address caller);
-    error NotArbiter(address caller);
     error TooEarly(uint64 availableAt);
     error TooLate(uint64 deadline);
     error EtaTooLong(uint32 eta, uint32 maximum);
@@ -119,10 +118,9 @@ contract Ride is ReentrancyGuard {
     error NotImplemented();
 
     constructor(IERC20 token_, Config memory config_) {
-        if (address(token_) == address(0) || config_.arbiter == address(0) || config_.treasury == address(0)) {
-            revert ZeroAddress();
-        }
+        if (address(token_) == address(0) || config_.treasury == address(0)) revert ZeroAddress();
         if (config_.feeBps > MAX_FEE_BPS) revert FeeTooHigh(config_.feeBps);
+        if (config_.trancheBps == 0 || config_.trancheBps > 10_000) revert BadTranche(config_.trancheBps);
         token = token_;
         _config = config_;
     }
@@ -139,14 +137,17 @@ contract Ride is ReentrancyGuard {
 
     /// @param pickupZone 5-character geohash of the pickup area, never the exact address.
     /// @param distance Ride distance in metres, shown to drivers before they accept.
+    /// @param voucherKey Address of the key created by the passenger's app for this ride only.
     function requestRide(
         uint256 fare,
         uint256 driverNet,
         uint256 maxWaitFee,
         bytes32 pickupCommit,
         bytes5 pickupZone,
-        uint32 distance
+        uint32 distance,
+        address voucherKey
     ) external returns (uint256 rideId) {
+        if (voucherKey == address(0)) revert ZeroAddress();
         Config storage c = _config;
         if (driverNet < c.minDriverNet) revert NetBelowMinimum(driverNet, c.minDriverNet);
         if (driverNet + _fee(fare) > fare) revert NetAboveFare(driverNet, fare);
@@ -159,12 +160,13 @@ contract Ride is ReentrancyGuard {
         r.driverNet = driverNet;
         r.maxWaitFee = maxWaitFee;
         r.pickupCommit = pickupCommit;
+        r.voucherKey = voucherKey;
         r.pickupZone = pickupZone;
         r.distance = distance;
         r.requestedAt = uint64(block.timestamp);
 
         token.safeTransferFrom(msg.sender, address(this), fare + maxWaitFee);
-        emit RideRequested(rideId, msg.sender, pickupZone, fare, driverNet, maxWaitFee, distance);
+        emit RideRequested(rideId, msg.sender, pickupZone, fare, driverNet, maxWaitFee, distance, voucherKey);
     }
 
     /// @notice Before acceptance the passenger gets everything back. After acceptance see _cancelAccepted.
@@ -177,12 +179,6 @@ contract Ride is ReentrancyGuard {
 
     function confirmDropoff(uint256 rideId) external {
         rideId;
-        revert NotImplemented();
-    }
-
-    function dispute(uint256 rideId, bytes32 evidenceHash) external {
-        rideId;
-        evidenceHash;
         revert NotImplemented();
     }
 
@@ -208,7 +204,7 @@ contract Ride is ReentrancyGuard {
         emit RideAccepted(rideId, msg.sender, arriveDeadline);
     }
 
-    /// @dev Only the driver's word; inflated waiting time is bounded by maxWaitFee and disputes.
+    /// @dev Only the driver's word; inflated waiting time is bounded by maxWaitFee.
     function markArrived(uint256 rideId) external {
         RideData storage r = _rides[rideId];
         _requireStatus(r, Status.Accepted);
@@ -243,8 +239,8 @@ contract Ride is ReentrancyGuard {
         revert NotImplemented();
     }
 
-    /// @notice The passenger stays silent at dropoff: the driver claims, the passenger can dispute until challengeWindow ends.
-    /// @param traceRoot Merkle root of the GPS trace, only used as dispute evidence; 0x0 until #28.
+    /// @notice Interim ending, replaced by settle (#23): the driver claims and anyone finalizes after challengeWindow.
+    /// @param traceRoot Unused, goes away with this function.
     function claimCompleted(uint256 rideId, bytes32 traceRoot) external {
         RideData storage r = _rides[rideId];
         _requireStatus(r, Status.InProgress);
@@ -296,7 +292,7 @@ contract Ride is ReentrancyGuard {
         emit RideCancelled(rideId, msg.sender, c.driverBond, refund);
     }
 
-    /// @notice No dispute within challengeWindow: the claim executes.
+    /// @notice The claim was not contested within challengeWindow: it executes.
     function finalize(uint256 rideId) external {
         RideData storage r = _rides[rideId];
         _requireStatus(r, Status.Claimed);
@@ -305,19 +301,6 @@ contract Ride is ReentrancyGuard {
 
         if (r.claim == ClaimKind.Completed) _payCompleted(rideId, r);
         else _payNoShow(rideId, r);
-    }
-
-    function defaultRule(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
-    }
-
-    // Arbiter
-
-    function rule(uint256 rideId, uint16 driverShareBps) external {
-        rideId;
-        driverShareBps;
-        revert NotImplemented();
     }
 
     // Internal

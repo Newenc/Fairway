@@ -11,8 +11,6 @@ const OUTCOME: Record<HistoryRide["outcome"], string> = {
   paid: "Paid",
   cancelled: "Cancelled",
   "no-show": "No-show",
-  disputed: "Disputed",
-  ruled: "Ruled",
 };
 
 const EVENT: Record<string, string> = {
@@ -21,10 +19,8 @@ const EVENT: Record<string, string> = {
   DriverArrived: "Driver arrived",
   RideStarted: "Picked up",
   Claimed: "Claimed",
-  Disputed: "Disputed",
   RideCompleted: "Paid",
   RideCancelled: "Cancelled",
-  Ruled: "Ruled",
 };
 
 function usdc(value: bigint) {

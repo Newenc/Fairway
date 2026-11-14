@@ -1,11 +1,11 @@
 # Gas report
 
-Measured with `npm run test:gas` in `contracts/` (Hardhat `--gas-stats`, production profile: solc 0.8.34, optimizer on, 200 runs, the build that is deployed). Median of the test suite's calls, on 2026-11-12.
+Measured with `npm run test:gas` in `contracts/` (Hardhat `--gas-stats`, production profile: solc 0.8.34, optimizer on, 200 runs, the build that is deployed). Median of the test suite's calls, on 2026-11-14.
 
 | Function | Caller | Gas |
 |---|---|---|
-| `requestRide` | passenger | 246 000 |
-| `acceptRide` | driver | 85 000 |
+| `requestRide` | passenger | 247 000 |
+| `acceptRide` | driver | 82 000 |
 | `markArrived` | driver | 34 000 |
 | `startRide` | driver | 65 000 |
 | `claimCompleted` | driver | 57 000 |
@@ -15,20 +15,20 @@ Measured with `npm run test:gas` in `contracts/` (Hardhat `--gas-stats`, product
 | `driverLate` | anyone | 62 000 |
 | `abandon` | anyone | 87 000 |
 | `withdraw` | anyone owed | 39 000 |
-| Deployment | deployer | 1 981 000 |
+| Deployment | deployer | 1 921 000 |
 
-A ride settled by claim (request, accept, arrive, start, claim, finalize, then the driver's and the passenger's withdrawals) costs about 680 000 gas in total: roughly 246 000 for the passenger and 280 000 for the driver, before withdrawals. `confirmDropoff`, `claimNoShow` and the dispute functions are not measured yet (#17, #18, #23).
+A ride settled by claim (request, accept, arrive, start, claim, finalize, then the driver's and the passenger's withdrawals) costs about 680 000 gas in total: roughly 247 000 for the passenger and 277 000 for the driver, before withdrawals. `confirmDropoff`, `claimNoShow`, `contestNoShow` and `settle` are not measured yet (#17, #18, #23).
 
 ## Where the gas goes
 
-- `requestRide` writes 7 new storage slots for the ride and pulls USDC with `transferFrom`. New slots are the most expensive operation (about 22 000 gas each).
+- `requestRide` writes 7 new storage slots for the ride and pulls USDC with `transferFrom`. The voucher key added no slot: it shares one with `requestedAt` and `distance`. New slots are the most expensive operation (about 22 000 gas each).
 - `finalize` credits three balances (driver, treasury, passenger), often new slots.
 - Everything else updates slots that already exist.
 
 ## What is already cheap
 
 - Custom errors instead of revert strings.
-- Timestamps as `uint64`, packed four per slot.
+- Timestamps as `uint64`, packed four per slot, and the ride struct ordered so addresses share slots with small fields.
 - Pull payments: a settlement only updates `owed`, the token transfer happens once in `withdraw`.
 - No loop anywhere in the contract.
 

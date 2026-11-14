@@ -4,14 +4,13 @@ import { network } from "hardhat";
 import { getAddress, keccak256, stringToHex, zeroAddress } from "viem";
 
 // Real-world defaults from docs/contract-spec.md (6-decimal amounts, seconds).
-function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
+function config(treasury: `0x${string}`) {
   return {
-    arbiter,
     treasury,
     feeBps: 1_000,
+    trancheBps: 500,
     minDriverNet: 9_000_000n,
     driverBond: 3_000_000n,
-    disputeBond: 2_000_000n,
     cancelFee: 7_200_000n,
     waitFeePerMinute: 700_000n,
     acceptWindow: 5 * 60,
@@ -19,7 +18,6 @@ function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
     freeWait: 2 * 60,
     noShowWait: 7 * 60,
     challengeWindow: 24 * 60 * 60,
-    ruleWindow: 72 * 60 * 60,
     maxRideDuration: 3 * 60 * 60,
     maxEta: 20 * 60,
   };
@@ -27,7 +25,7 @@ function config(arbiter: `0x${string}`, treasury: `0x${string}`) {
 
 describe("Ride", async function () {
   const { viem, networkHelpers } = await network.create();
-  const [deployer, passenger, driver, arbiter, treasury, stranger] = await viem.getWalletClients();
+  const [deployer, passenger, driver, , treasury, stranger] = await viem.getWalletClients();
 
   // Running example from the issues: fare 20, max waiting fee 7, so 27 locked; fee 2, driver net 18.
   const FARE = 20_000_000n;
@@ -45,11 +43,13 @@ describe("Ride", async function () {
   const ARRIVED = 3;
   const IN_PROGRESS = 4;
   const CLAIMED = 5;
-  const COMPLETED = 7;
-  const CANCELLED = 8;
+  const COMPLETED = 6;
+  const CANCELLED = 7;
   const PICKUP_SECRET = stringToHex("pickup secret", { size: 32 });
   const WRONG_PICKUP_SECRET = stringToHex("wrong pickup secret", { size: 32 });
   const COMMIT = keccak256(PICKUP_SECRET);
+  // Address of the key the passenger's app would create for the ride.
+  const VOUCHER_KEY = getAddress("0x00000000000000000000000000000000000fa120");
   const TRACE_ROOT = keccak256(stringToHex("gps trace"));
   const CLAIM_COMPLETED = 2;
 
@@ -57,7 +57,7 @@ describe("Ride", async function () {
     const usdc = await viem.deployContract("MockUSDC");
     const ride = await viem.deployContract("Ride", [
       usdc.address,
-      { ...config(arbiter.account.address, treasury.account.address), ...overrides },
+      { ...config(treasury.account.address), ...overrides },
     ]);
     return { usdc, ride };
   }
@@ -72,7 +72,7 @@ describe("Ride", async function () {
   }
 
   function request(ride: Awaited<ReturnType<typeof deploy>>["ride"], driverNet = NET) {
-    return ride.write.requestRide([FARE, driverNet, MAX_WAIT, COMMIT, ZONE, DISTANCE], {
+    return ride.write.requestRide([FARE, driverNet, MAX_WAIT, COMMIT, ZONE, DISTANCE, VOUCHER_KEY], {
       account: passenger.account,
     });
   }
@@ -86,9 +86,9 @@ describe("Ride", async function () {
       const { usdc, ride } = await deploy();
       assert.equal(await ride.read.token(), getAddress(usdc.address));
       const stored = await ride.read.getConfig();
-      assert.equal(stored.arbiter, getAddress(arbiter.account.address));
       assert.equal(stored.treasury, getAddress(treasury.account.address));
       assert.equal(stored.feeBps, 1_000);
+      assert.equal(stored.trancheBps, 500);
       assert.equal(stored.minDriverNet, 9_000_000n);
     });
 
@@ -97,18 +97,25 @@ describe("Ride", async function () {
       await assert.rejects(
         viem.deployContract("Ride", [
           usdc.address,
-          { ...config(arbiter.account.address, treasury.account.address), feeBps: 1_501 },
+          { ...config(treasury.account.address), feeBps: 1_501 },
         ]),
         /FeeTooHigh/,
       );
     });
 
-    it("rejects a zero arbiter", async function () {
+    it("rejects a zero treasury", async function () {
       const usdc = await viem.deployContract("MockUSDC");
-      await assert.rejects(
-        viem.deployContract("Ride", [usdc.address, config(zeroAddress, treasury.account.address)]),
-        /ZeroAddress/,
-      );
+      await assert.rejects(viem.deployContract("Ride", [usdc.address, config(zeroAddress)]), /ZeroAddress/);
+    });
+
+    it("rejects a trancheBps of 0 or above 100%", async function () {
+      const usdc = await viem.deployContract("MockUSDC");
+      for (const trancheBps of [0, 10_001]) {
+        await assert.rejects(
+          viem.deployContract("Ride", [usdc.address, { ...config(treasury.account.address), trancheBps }]),
+          /BadTranche/,
+        );
+      }
     });
   });
 
@@ -135,6 +142,7 @@ describe("Ride", async function () {
         NET,
         MAX_WAIT,
         DISTANCE,
+        VOUCHER_KEY,
       ]);
       assert.equal(await usdc.read.balanceOf([ride.address]), FARE + MAX_WAIT);
       assert.equal(await usdc.read.balanceOf([passenger.account.address]), 100_000_000n - FARE - MAX_WAIT);
@@ -153,6 +161,23 @@ describe("Ride", async function () {
       assert.equal(r.pickupZone, ZONE);
       assert.equal(r.distance, DISTANCE);
       assert.equal(await ride.read.rideCount(), 1n);
+    });
+
+    it("requestRide stores the voucher key", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      assert.equal((await ride.read.getRide([1n])).voucherKey, VOUCHER_KEY);
+    });
+
+    it("rejects a zero voucher key", async function () {
+      const { ride } = await deployFunded();
+      await viem.assertions.revertWithCustomError(
+        ride.write.requestRide([FARE, NET, MAX_WAIT, COMMIT, ZONE, DISTANCE, zeroAddress], {
+          account: passenger.account,
+        }),
+        ride,
+        "ZeroAddress",
+      );
     });
 
     it("rejects driverNet below minDriverNet", async function () {
@@ -571,6 +596,7 @@ describe("Ride", async function () {
 
     it.todo("waiting fee is capped at maxWaitFee");
     it.todo("claimNoShow only after arrivedAt + noShowWait");
+    it.todo("contestNoShow burns the cancel fee and the driver's bond");
   });
 
   describe("completion", function () {
@@ -689,11 +715,11 @@ describe("Ride", async function () {
     });
   });
 
-  describe("disputes", function () {
-    it.todo("passenger disputes inside the window and posts disputeBond");
-    it.todo("only the arbiter can rule, only on a disputed ride");
-    it.todo("ruling splits only this ride's pot");
-    it.todo("defaultRule after ruleWindow: bonds back, fare split 50/50");
+  describe("vouchers", function () {
+    it.todo("settle with a full voucher pays like confirmDropoff");
+    it.todo("settle with a partial voucher burns one tranche");
+    it.todo("a signature by another key, for another ride or for another amount reverts");
+    it.todo("only the driver can settle, and only once");
   });
 
   describe("withdraw after settlement", function () {

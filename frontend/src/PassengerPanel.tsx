@@ -9,12 +9,13 @@ import { useTx, type Tx } from "./lib/useTx";
 import { useChainNow } from "./lib/useChainNow";
 import { PLACES, distanceMetres, geohash, parsePlace, quote } from "./lib/fare";
 import { drawPickupSecret, pickupCommit, saveSecret } from "./lib/pickupSecret";
+import { createVoucherKey } from "./lib/voucherKey";
 import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
 import { PickupQr } from "./PickupQr";
 
-// Completed, Cancelled, Resolved: nothing left to do on the ride itself.
-const FINAL = new Set([7, 8, 9]);
+// Completed, Cancelled: nothing left to do on the ride itself.
+const FINAL = new Set([6, 7]);
 
 const usdc = (amount: bigint) =>
   `${Number(formatUnits(amount, 6)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC`;
@@ -121,6 +122,12 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
       tx.fail("Order", "This browser cannot store the pickup secret (private window or blocked storage), so the ride could never start.");
       return;
     }
+    // Same for the key that will sign this ride's payment vouchers.
+    const voucherKey = createVoucherKey();
+    if (!voucherKey) {
+      tx.fail("Order", "This browser cannot store the ride's payment key (private window or blocked storage).");
+      return;
+    }
 
     let allowance: bigint;
     try {
@@ -144,7 +151,7 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
         ...ride,
         address: rideAddress,
         functionName: "requestRide",
-        args: [fare.fare, fare.driverNet, fare.maxWaitFee, pickupCommit(secret), stringToHex(zone, { size: 5 }), distance],
+        args: [fare.fare, fare.driverNet, fare.maxWaitFee, pickupCommit(secret), stringToHex(zone, { size: 5 }), distance, voucherKey],
       },
       { from: address },
     );
@@ -309,7 +316,7 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
         </>
       )}
 
-      {(r.status === 5 || r.status === 6) && <p>This ride is {status.toLowerCase()}.</p>}
+      {r.status === 5 && <p>This ride is {status.toLowerCase()}.</p>}
 
       {FINAL.has(r.status) && (
         <>

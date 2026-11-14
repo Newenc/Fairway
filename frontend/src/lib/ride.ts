@@ -18,8 +18,6 @@ export const STATUS = [
   "Arrived",
   "InProgress",
   "Claimed",
-  "Disputed",
   "Completed",
   "Cancelled",
-  "Resolved",
 ] as const;
