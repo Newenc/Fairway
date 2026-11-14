@@ -1,6 +1,6 @@
 # Visual identity
 
-One look for every screen, whoever writes it. The shared components live in `frontend/src/ui/` and the tokens in `frontend/src/index.css`. [design-preview.html](design-preview.html) is a static mock of the ride screens, including the road that #28 wires to real vouchers.
+One look for every screen, whoever writes it. The shared components live in `frontend/src/ui/` and the tokens in `frontend/src/index.css`. [design-preview.html](design-preview.html) is the static mock the screens were built from.
 
 ## The idea
 

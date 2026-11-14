@@ -41,6 +41,7 @@ No arbiter. The passenger pays the ride in tranches while it happens, with signe
 - `requestRide` also stores `voucherKey`: the address of a key the passenger's app creates for this ride only. The passenger's wallet authorises it once, in that transaction.
 - During the ride the app signs vouchers with that key, without any wallet prompt. A voucher is EIP-712 typed data, `Voucher(uint256 rideId, uint256 amount)`, under the domain of this contract on this chain. `amount` is the share of the fare owed so far (cumulative, at most `fare`), so only the last voucher matters.
 - The app signs from the passenger's own GPS: each time the remaining distance to the destination has dropped by one more tranche of the initial distance, it signs one more tranche. Within about 100 m of the destination it signs the full fare. Positions never leave the phone.
+- A "Stop paying" button pauses the vouchers; resuming signs one voucher for the distance done meanwhile. The signed amount never goes down, and it survives a reload.
 - Vouchers go to the driver through the relay. Signing costs nothing: the only transaction is the driver's `settle` at the end.
 - If one side cheats, the other stops: the app stops signing, or the driver stops driving.
 
