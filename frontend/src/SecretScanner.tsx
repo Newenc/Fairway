@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { IScannerControls } from "@zxing/browser";
+import { Button } from "./ui";
 
 interface Props { onSecret: (secret: string) => void; disabled?: boolean }
 
@@ -44,7 +45,7 @@ export function SecretScanner({ onSecret, disabled = false }: Props) {
         if (!result || currentScan !== scanId.current) return;
         const value = result.getText().trim();
         if (!/^0x[0-9a-fA-F]{64}$/.test(value)) {
-          setError("This QR code is not a 32-byte pickup secret.");
+          setError("This is not a Fairway pickup code.");
           return;
         }
         onSecret(value);
@@ -57,15 +58,15 @@ export function SecretScanner({ onSecret, disabled = false }: Props) {
       else active.stop();
     } catch (cause) {
       if (currentScan !== scanId.current || !mounted.current) return;
-      setError(cause instanceof Error ? cause.message : "Camera unavailable. Paste the secret below.");
+      setError(cause instanceof Error ? cause.message : "Camera unavailable. Paste the code below.");
       setScanning(false);
     }
   }
 
-  return <div className="scanner">
-    <button type="button" onClick={() => void start()} disabled={scanning || disabled}>Scan pickup QR</button>
-    {scanning && <button type="button" onClick={stop}>Stop camera</button>}
+  return <div className="item-actions">
+    <Button kind="go" onClick={() => void start()} disabled={scanning || disabled}>Scan the passenger's code</Button>
+    {scanning && <Button onClick={stop}>Stop camera</Button>}
     <video ref={video} muted playsInline className={scanning ? "scanner-video" : "scanner-video hidden"} />
-    {error && <p className="bad" role="alert">{error}</p>}
+    {error && <p className="hint bad" role="alert">{error}</p>}
   </div>;
 }

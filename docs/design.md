@@ -1,6 +1,6 @@
 # Visual identity
 
-One look for every screen, whoever writes it. Open [design-preview.html](design-preview.html) in a browser to see it: a static mock, replaced by the real components in #51.
+One look for every screen, whoever writes it. The shared components live in `frontend/src/ui/` and the tokens in `frontend/src/index.css`. [design-preview.html](design-preview.html) is a static mock of the ride screens, including the road that #28 wires to real vouchers.
 
 ## The idea
 
@@ -66,7 +66,7 @@ Still locked       6.00 USDC
 - Costly or irreversible actions are red text buttons and say their price: "Cancel ride, costs 7.20 USDC".
 - No cards inside cards and no shadows: space and one hairline separate things.
 - Corners: 12 px for buttons, inputs and blocks, full round for status chips.
-- Contract details and history live on a separate "Details" view, not on the ride screens.
+- Three spaces, one tab each: Passenger, Driver, History. Contract details and past rides live in History, not on the ride screens.
 
 ## Status chips
 

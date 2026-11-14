@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAccount, useConnect, useDisconnect, useReadContract } from "wagmi";
-import { formatUnits } from "viem";
 import { CHAIN } from "./lib/wagmi";
 import { RIDE_ADDRESS, ride } from "./lib/ride";
 import { supabase } from "./lib/supabase";
@@ -8,6 +7,22 @@ import { EXPLORER, short } from "./lib/tx";
 import { DriverPanel } from "./DriverPanel";
 import { PassengerPanel } from "./PassengerPanel";
 import { HistoryPanel } from "./HistoryPanel";
+import { Button, Row, Rows, Status } from "./ui";
+import { usdc } from "./ui/format";
+
+const SPACES = ["passenger", "driver", "history"] as const;
+type Space = (typeof SPACES)[number];
+const SPACE_LABEL: Record<Space, string> = { passenger: "Passenger", driver: "Driver", history: "History" };
+const SPACE_KEY = "fairway:space";
+
+function savedSpace(): Space {
+  try {
+    const saved = localStorage.getItem(SPACE_KEY);
+    return SPACES.find((space) => space === saved) ?? "passenger";
+  } catch {
+    return "passenger";
+  }
+}
 
 function Wallet() {
   const { address, chainId } = useAccount();
@@ -15,13 +30,12 @@ function Wallet() {
   const { disconnect } = useDisconnect();
 
   if (!address) {
-    return <button onClick={() => connect({ connector: connectors[0] })}>Connect wallet</button>;
+    return <Button kind="go" small onClick={() => connect({ connector: connectors[0] })}>Connect wallet</Button>;
   }
   return (
     <div className="wallet">
-      <span>{short(address)}</span>
-      {chainId !== CHAIN.id && <span className="bad">Switch to {CHAIN.name}</span>}
-      <button onClick={() => disconnect()}>Disconnect</button>
+      {chainId !== CHAIN.id ? <span className="bad">Switch to {CHAIN.name}</span> : <span>{short(address)}</span>}
+      <Button small onClick={() => disconnect()}>Disconnect</Button>
     </div>
   );
 }
@@ -32,27 +46,27 @@ function ContractInfo() {
 
   if (!RIDE_ADDRESS) return <p className="bad">Set VITE_RIDE_ADDRESS in .env.local.</p>;
   if (config.error) return <p className="bad">{config.error.message}</p>;
-  if (!config.data) return <p>Loading...</p>;
+  if (!config.data) return <p className="hint">Reading the contract...</p>;
 
   return (
-    <dl>
-      <dt>Contract</dt>
-      <dd>{EXPLORER ? <a href={`${EXPLORER}/address/${RIDE_ADDRESS}`}>{RIDE_ADDRESS}</a> : RIDE_ADDRESS}</dd>
-      <dt>Rides</dt>
-      <dd>{count.data?.toString() ?? "..."}</dd>
-      <dt>Fee</dt>
-      <dd>{config.data.feeBps / 100}%</dd>
-      <dt>Minimum driver net</dt>
-      <dd>{formatUnits(config.data.minDriverNet, 6)} USDC</dd>
-    </dl>
+    <Rows>
+      <Row label="Contract">
+        {EXPLORER ? <a href={`${EXPLORER}/address/${RIDE_ADDRESS}`} target="_blank" rel="noreferrer">{short(RIDE_ADDRESS)}</a> : short(RIDE_ADDRESS)}
+      </Row>
+      <Row label="Rides so far">{count.data?.toString() ?? "..."}</Row>
+      <Row label="Platform fee">{config.data.feeBps / 100}%</Row>
+      <Row label="Minimum a driver earns per ride">{usdc(config.data.minDriverNet)}</Row>
+      <Row label="Tranche of a fare">{config.data.trancheBps / 100}%</Row>
+      <Row label="Relay for addresses and chat">{supabase ? "Connected" : "Not set up"}</Row>
+    </Rows>
   );
 }
 
 /**
- * Ride panels read getRide, whose layout changed with the waiting fee. An older
+ * Ride panels read getRide, whose layout changes with the contract. An older
  * deployment would make every read fail, so the panels wait for a compatible one.
  */
-function RideFeature({ title, children }: { title: string; children: ReactNode }) {
+function RideFeature({ children }: { children: ReactNode }) {
   const compatibility = useReadContract({
     ...ride,
     functionName: "getRide",
@@ -60,37 +74,57 @@ function RideFeature({ title, children }: { title: string; children: ReactNode }
     query: { enabled: !!RIDE_ADDRESS, retry: false },
   });
 
-  if (!RIDE_ADDRESS) return <section><h2>{title}</h2><p>Set VITE_RIDE_ADDRESS in .env.local.</p></section>;
-  if (compatibility.isPending) return <section><h2>{title}</h2><p>Checking the deployed contract...</p></section>;
-  if (compatibility.error) return <section><h2>{title}</h2><p className="bad">The Ride contract at this address is an older version. Redeploy it and update VITE_RIDE_ADDRESS.</p></section>;
+  if (!RIDE_ADDRESS) return <Status sub="Set VITE_RIDE_ADDRESS in .env.local.">No contract address</Status>;
+  if (compatibility.isPending) return <p className="hint">Checking the deployed contract...</p>;
+  if (compatibility.error) {
+    return (
+      <Status sub="The contract at this address is an older version. Redeploy it and update VITE_RIDE_ADDRESS.">
+        Contract out of date
+      </Status>
+    );
+  }
   return children;
 }
 
 export default function App() {
+  const [space, setSpace] = useState<Space>(savedSpace);
+
+  // The driver space is dark, the others light (docs/design.md).
+  useEffect(() => {
+    document.documentElement.dataset.space = space === "driver" ? "driver" : "passenger";
+    try {
+      localStorage.setItem(SPACE_KEY, space);
+    } catch {
+      // Storage blocked: the choice just does not survive a reload.
+    }
+  }, [space]);
+
   return (
-    <main>
-      <header>
-        <h1>Fairway</h1>
+    <div className="app">
+      <header className="bar">
+        <h1 className="mark">Fairway</h1>
         <Wallet />
       </header>
 
-      <section>
-        <h2>Contract</h2>
-        <ContractInfo />
-        <p>Relay: {supabase ? "configured" : "not configured"}</p>
-      </section>
+      <div className="tabs" role="tablist" aria-label="Space">
+        {SPACES.map((item) => (
+          <button key={item} type="button" role="tab" className="tab" aria-selected={space === item} onClick={() => setSpace(item)}>
+            {SPACE_LABEL[item]}
+          </button>
+        ))}
+      </div>
 
-      <RideFeature title="Passenger">
-        <PassengerPanel />
-      </RideFeature>
-
-      <RideFeature title="Driver">
-        <DriverPanel />
-      </RideFeature>
-
-      <RideFeature title="History">
-        <HistoryPanel />
-      </RideFeature>
-    </main>
+      <main className="view">
+        {space === "passenger" && <RideFeature><PassengerPanel /></RideFeature>}
+        {space === "driver" && <RideFeature><DriverPanel /></RideFeature>}
+        {space === "history" && (
+          <>
+            <RideFeature><HistoryPanel /></RideFeature>
+            <h2 className="title">Contract</h2>
+            <ContractInfo />
+          </>
+        )}
+      </main>
+    </div>
   );
 }

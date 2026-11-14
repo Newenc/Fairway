@@ -4,6 +4,7 @@ import { WagmiProvider } from "wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { config } from "./lib/wagmi";
 import App from "./App";
+import "@fontsource-variable/overpass";
 import "./index.css";
 
 const queryClient = new QueryClient();
