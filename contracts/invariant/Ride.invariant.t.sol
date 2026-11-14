@@ -19,12 +19,11 @@ contract RideInvariantTest is Test {
         ride = new Ride(
             usdc,
             Ride.Config({
-                arbiter: makeAddr("arbiter"),
                 treasury: treasury,
                 feeBps: 1_000,
+                trancheBps: 500,
                 minDriverNet: 9_000_000,
                 driverBond: 3_000_000,
-                disputeBond: 2_000_000,
                 cancelFee: 7_200_000,
                 waitFeePerMinute: 700_000,
                 acceptWindow: 5 minutes,
@@ -32,7 +31,6 @@ contract RideInvariantTest is Test {
                 freeWait: 2 minutes,
                 noShowWait: 7 minutes,
                 challengeWindow: 24 hours,
-                ruleWindow: 72 hours,
                 maxRideDuration: 3 hours,
                 maxEta: 20 minutes
             })

@@ -11,17 +11,17 @@ export const rideAbi = [
         "components": [
           {
             "internalType": "address",
-            "name": "arbiter",
-            "type": "address"
-          },
-          {
-            "internalType": "address",
             "name": "treasury",
             "type": "address"
           },
           {
             "internalType": "uint16",
             "name": "feeBps",
+            "type": "uint16"
+          },
+          {
+            "internalType": "uint16",
+            "name": "trancheBps",
             "type": "uint16"
           },
           {
@@ -32,11 +32,6 @@ export const rideAbi = [
           {
             "internalType": "uint256",
             "name": "driverBond",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "disputeBond",
             "type": "uint256"
           },
           {
@@ -76,11 +71,6 @@ export const rideAbi = [
           },
           {
             "internalType": "uint32",
-            "name": "ruleWindow",
-            "type": "uint32"
-          },
-          {
-            "internalType": "uint32",
             "name": "maxRideDuration",
             "type": "uint32"
           },
@@ -101,6 +91,17 @@ export const rideAbi = [
   {
     "inputs": [],
     "name": "BadPickupSecret",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint16",
+        "name": "trancheBps",
+        "type": "uint16"
+      }
+    ],
+    "name": "BadTranche",
     "type": "error"
   },
   {
@@ -160,17 +161,6 @@ export const rideAbi = [
       }
     ],
     "name": "NetBelowMinimum",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
-    ],
-    "name": "NotArbiter",
     "type": "error"
   },
   {
@@ -292,25 +282,6 @@ export const rideAbi = [
       }
     ],
     "name": "Claimed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "uint256",
-        "name": "rideId",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "evidenceHash",
-        "type": "bytes32"
-      }
-    ],
-    "name": "Disputed",
     "type": "event"
   },
   {
@@ -463,6 +434,12 @@ export const rideAbi = [
         "internalType": "uint32",
         "name": "distance",
         "type": "uint32"
+      },
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "voucherKey",
+        "type": "address"
       }
     ],
     "name": "RideRequested",
@@ -492,31 +469,6 @@ export const rideAbi = [
     "inputs": [
       {
         "indexed": true,
-        "internalType": "uint256",
-        "name": "rideId",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint16",
-        "name": "driverShareBps",
-        "type": "uint16"
-      },
-      {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "byDefault",
-        "type": "bool"
-      }
-    ],
-    "name": "Ruled",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
         "internalType": "address",
         "name": "account",
         "type": "address"
@@ -530,6 +482,19 @@ export const rideAbi = [
     ],
     "name": "Withdrawn",
     "type": "event"
+  },
+  {
+    "inputs": [],
+    "name": "BURN",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
   },
   {
     "inputs": [],
@@ -640,37 +605,6 @@ export const rideAbi = [
         "type": "uint256"
       }
     ],
-    "name": "defaultRule",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "rideId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "evidenceHash",
-        "type": "bytes32"
-      }
-    ],
-    "name": "dispute",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "rideId",
-        "type": "uint256"
-      }
-    ],
     "name": "driverLate",
     "outputs": [],
     "stateMutability": "nonpayable",
@@ -710,17 +644,17 @@ export const rideAbi = [
         "components": [
           {
             "internalType": "address",
-            "name": "arbiter",
-            "type": "address"
-          },
-          {
-            "internalType": "address",
             "name": "treasury",
             "type": "address"
           },
           {
             "internalType": "uint16",
             "name": "feeBps",
+            "type": "uint16"
+          },
+          {
+            "internalType": "uint16",
+            "name": "trancheBps",
             "type": "uint16"
           },
           {
@@ -731,11 +665,6 @@ export const rideAbi = [
           {
             "internalType": "uint256",
             "name": "driverBond",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "disputeBond",
             "type": "uint256"
           },
           {
@@ -775,11 +704,6 @@ export const rideAbi = [
           },
           {
             "internalType": "uint32",
-            "name": "ruleWindow",
-            "type": "uint32"
-          },
-          {
-            "internalType": "uint32",
             "name": "maxRideDuration",
             "type": "uint32"
           },
@@ -815,6 +739,11 @@ export const rideAbi = [
             "type": "address"
           },
           {
+            "internalType": "bytes5",
+            "name": "pickupZone",
+            "type": "bytes5"
+          },
+          {
             "internalType": "address",
             "name": "driver",
             "type": "address"
@@ -828,6 +757,11 @@ export const rideAbi = [
             "internalType": "enum Ride.ClaimKind",
             "name": "claim",
             "type": "uint8"
+          },
+          {
+            "internalType": "uint64",
+            "name": "acceptedAt",
+            "type": "uint64"
           },
           {
             "internalType": "uint256",
@@ -860,14 +794,9 @@ export const rideAbi = [
             "type": "bytes32"
           },
           {
-            "internalType": "bytes5",
-            "name": "pickupZone",
-            "type": "bytes5"
-          },
-          {
-            "internalType": "uint32",
-            "name": "distance",
-            "type": "uint32"
+            "internalType": "address",
+            "name": "voucherKey",
+            "type": "address"
           },
           {
             "internalType": "uint64",
@@ -875,9 +804,9 @@ export const rideAbi = [
             "type": "uint64"
           },
           {
-            "internalType": "uint64",
-            "name": "acceptedAt",
-            "type": "uint64"
+            "internalType": "uint32",
+            "name": "distance",
+            "type": "uint32"
           },
           {
             "internalType": "uint64",
@@ -897,11 +826,6 @@ export const rideAbi = [
           {
             "internalType": "uint64",
             "name": "claimedAt",
-            "type": "uint64"
-          },
-          {
-            "internalType": "uint64",
-            "name": "disputedAt",
             "type": "uint64"
           }
         ],
@@ -976,6 +900,11 @@ export const rideAbi = [
         "internalType": "uint32",
         "name": "distance",
         "type": "uint32"
+      },
+      {
+        "internalType": "address",
+        "name": "voucherKey",
+        "type": "address"
       }
     ],
     "name": "requestRide",
@@ -1000,24 +929,6 @@ export const rideAbi = [
       }
     ],
     "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "rideId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint16",
-        "name": "driverShareBps",
-        "type": "uint16"
-      }
-    ],
-    "name": "rule",
-    "outputs": [],
-    "stateMutability": "nonpayable",
     "type": "function"
   },
   {

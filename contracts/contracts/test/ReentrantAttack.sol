@@ -46,7 +46,7 @@ contract ReentrantPassenger is ITokenReceiver {
 
     function request(uint256 fare, uint256 driverNet, uint256 maxWaitFee, bytes32 pickupCommit) external {
         IERC20(address(ride.token())).approve(address(ride), fare + maxWaitFee);
-        ride.requestRide(fare, driverNet, maxWaitFee, pickupCommit, bytes5("u09tv"), 8_000);
+        ride.requestRide(fare, driverNet, maxWaitFee, pickupCommit, bytes5("u09tv"), 8_000, address(this));
     }
 
     function cancel(uint256 rideId) external {

@@ -6,7 +6,7 @@ import { encodeErrorResult, getAddress, keccak256, stringToHex } from "viem";
 // Attacker tests asked by the course: each one plays someone trying to take money or a ride they have no right to.
 describe("Attacks", async function () {
   const { viem } = await network.create();
-  const [, passenger, driver, arbiter, treasury, stranger] = await viem.getWalletClients();
+  const [, passenger, driver, , treasury, stranger] = await viem.getWalletClients();
 
   const FARE = 20_000_000n;
   const NET = 18_000_000n;
@@ -15,14 +15,14 @@ describe("Attacks", async function () {
   const ZONE = stringToHex("u09tv", { size: 5 });
   const SECRET_1 = stringToHex("secret of ride 1", { size: 32 });
   const SECRET_2 = stringToHex("secret of ride 2", { size: 32 });
+  const VOUCHER_KEY = getAddress("0x00000000000000000000000000000000000fa120");
 
   const config = {
-    arbiter: arbiter.account.address,
     treasury: treasury.account.address,
     feeBps: 1_000,
+    trancheBps: 500,
     minDriverNet: 9_000_000n,
     driverBond: 3_000_000n,
-    disputeBond: 2_000_000n,
     cancelFee: 7_200_000n,
     waitFeePerMinute: 700_000n,
     acceptWindow: 5 * 60,
@@ -30,7 +30,6 @@ describe("Attacks", async function () {
     freeWait: 2 * 60,
     noShowWait: 7 * 60,
     challengeWindow: 24 * 60 * 60,
-    ruleWindow: 72 * 60 * 60,
     maxRideDuration: 3 * 60 * 60,
     maxEta: 20 * 60,
   };
@@ -44,7 +43,7 @@ describe("Attacks", async function () {
       // An honest passenger's money sits in the same contract.
       await token.write.mint([passenger.account.address, LOCKED]);
       await token.write.approve([ride.address, LOCKED], { account: passenger.account });
-      await ride.write.requestRide([FARE, NET, MAX_WAIT, keccak256(SECRET_1), ZONE, 8_000], {
+      await ride.write.requestRide([FARE, NET, MAX_WAIT, keccak256(SECRET_1), ZONE, 8_000, VOUCHER_KEY], {
         account: passenger.account,
       });
 
@@ -76,7 +75,7 @@ describe("Attacks", async function () {
         await usdc.write.approve([ride.address, 100_000_000n], { account: wallet.account });
       }
       for (const [id, secret] of [[1n, SECRET_1], [2n, SECRET_2]] as const) {
-        await ride.write.requestRide([FARE, NET, MAX_WAIT, keccak256(secret), ZONE, 8_000], {
+        await ride.write.requestRide([FARE, NET, MAX_WAIT, keccak256(secret), ZONE, 8_000, VOUCHER_KEY], {
           account: passenger.account,
         });
         await ride.write.acceptRide([id, 10 * 60], { account: driver.account });
@@ -120,7 +119,9 @@ describe("Attacks", async function () {
     });
   });
 
-  describe("arbiter", function () {
-    it.todo("the arbiter cannot rule on a ride that is not disputed (needs rule, #23)");
+  describe("vouchers", function () {
+    it.todo("a forged voucher does not settle a ride (needs settle, #23)");
+    it.todo("a voucher signed for one ride does not settle another (needs settle, #23)");
+    it.todo("a ride cannot be settled twice (needs settle, #23)");
   });
 });

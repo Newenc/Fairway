@@ -51,7 +51,8 @@ contract RideHandler is Test {
         bytes32 secret = keccak256(abi.encode(actorSeed, ride.rideCount()));
 
         vm.prank(_actor(actorSeed));
-        uint256 id = ride.requestRide(fare, net, maxWait, keccak256(abi.encode(secret)), bytes5("u09tv"), 8_000);
+        uint256 id =
+            ride.requestRide(fare, net, maxWait, keccak256(abi.encode(secret)), bytes5("u09tv"), 8_000, address(0xBEEF));
         secretOf[id] = secret;
     }
 

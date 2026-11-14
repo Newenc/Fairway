@@ -31,7 +31,7 @@ No reentrancy, arbitrary send, unchecked transfer or access control finding.
 | `timestamp` | every deadline check | Dismissed. Deadlines are minutes to hours; the Base sequencer can only skew `block.timestamp` by seconds, which moves a deadline by seconds and never moves money to a wrong party. |
 | `assembly` | OpenZeppelin `SafeERC20`, `StorageSlot` | Dismissed: audited library code. |
 | `pragma`, `solc-version` | OpenZeppelin interfaces (`>=0.4.16`, `>=0.6.2`, `^0.8.20`) | Dismissed: everything is compiled with 0.8.34, which has none of the listed bugs. |
-| `redundant-statements` | stubs of `confirmDropoff`, `claimNoShow`, `dispute`, `rule`, `defaultRule` | Temporary: the first two disappear with #17 and #18, the dispute stubs are removed with the arbiter. Rerun before the freeze. |
+| `redundant-statements` | stubs of `confirmDropoff`, `claimNoShow` | Temporary: they disappear with #17 and #18. The dispute stubs are gone with the arbiter. Rerun before the freeze. |
 
 ## Threat model
 
@@ -58,7 +58,7 @@ Nothing to gain. `Ride` never reads a price, a token balance or a vote: every pa
 | Driver | Claim on that driver's rides, cancel them (losing the bond), withdraw that driver's balance. | Start a ride without the passenger's secret, or settle for more than a voucher says. |
 | Deployer | Nothing: the contract has no owner, setter, pause or upgrade. | Change the fee, the arbiter or any rule. |
 | Treasury | Withdraw the fees already credited. | Raise the fee or take anything else. |
-| Voucher key (planned) | Release that one ride's fare to its driver. | Touch another ride or pay anyone else. The arbiter role still in the deployed contract is removed by the pay-as-you-go design. |
+| Voucher key (one per ride, in the passenger's browser) | Once `settle` exists (#23): release that one ride's fare to its driver. | Touch another ride or pay anyone else. There is no arbiter role any more. |
 
 ### Dishonest participants
 
