@@ -311,6 +311,11 @@ a {
   vertical-align: middle;
 }
 
+/* A chip directly in a screen sits on its own line, as wide as its words. */
+.view > .chip {
+  align-self: flex-start;
+}
+
 .chip-wait {
   background: var(--marking);
   color: var(--asphalt);
