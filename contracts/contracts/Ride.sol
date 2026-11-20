@@ -177,9 +177,13 @@ contract Ride is ReentrancyGuard {
         revert WrongStatus(Status.Requested, r.status);
     }
 
+    /// @notice The passenger confirms the dropoff and pays the full fare in one transaction,
+    /// e.g. when their app was closed during the ride. Credits as in _payCompleted.
     function confirmDropoff(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.InProgress);
+        if (msg.sender != r.passenger) revert NotPassenger(msg.sender);
+        _payCompleted(rideId, r);
     }
 
     // Driver
