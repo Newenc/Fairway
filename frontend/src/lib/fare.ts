@@ -118,3 +118,14 @@ export function quote(distance: number, config: FareConfig): Quote {
   const maxWaitFee = config.waitFeePerMinute * WAIT_MINUTES;
   return { fare, fee: fee(fare), driverNet: fare - fee(fare), maxWaitFee, total: fare + maxWaitFee };
 }
+
+/**
+ * The waiting fee startRide would charge at `now`, computed exactly as Ride.sol does:
+ * free for `freeWait` seconds after arrival, then `perMinute` prorated by the second, capped.
+ */
+export function waitFeeAt(now: bigint, arrivedAt: bigint, freeWait: number, perMinute: bigint, cap: bigint): bigint {
+  const waited = now > arrivedAt ? now - arrivedAt : 0n;
+  if (waited <= BigInt(freeWait)) return 0n;
+  const fee = ((waited - BigInt(freeWait)) * perMinute) / 60n;
+  return fee > cap ? cap : fee;
+}

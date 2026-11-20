@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { parseEventLogs, stringToHex, type Address } from "viem";
+import { parseEventLogs, stringToHex, type Abi, type Address } from "viem";
 import { useAccount, usePublicClient, useReadContract, useWatchContractEvent } from "wagmi";
 import { CHAIN } from "./lib/wagmi";
 import { RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
@@ -7,7 +7,7 @@ import { rideAbi } from "./lib/ride.abi";
 import { short } from "./lib/tx";
 import { useTx, type Tx } from "./lib/useTx";
 import { useChainNow } from "./lib/useChainNow";
-import { PLACES, distanceMetres, geohash, parsePlace, quote } from "./lib/fare";
+import { PLACES, distanceMetres, geohash, parsePlace, quote, waitFeeAt } from "./lib/fare";
 import { drawPickupSecret, pickupCommit, saveSecret } from "./lib/pickupSecret";
 import { createVoucherKey } from "./lib/voucherKey";
 import { saveTrip } from "./lib/trip";
@@ -15,7 +15,7 @@ import { CAN_SIMULATE, useVouchers } from "./lib/useVouchers";
 import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
 import { PickupQr } from "./PickupQr";
-import { Actions, Amount, Button, Note, Road, Row, Rows, Status } from "./ui";
+import { Actions, Amount, Button, Chip, Note, Road, Row, Rows, Status } from "./ui";
 import { amountOnly, clock, countdown, km, usdc } from "./ui/format";
 
 // Completed, Cancelled: nothing left to do on the ride itself.
@@ -229,6 +229,11 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
   );
 }
 
+// Ride.ClaimKind
+const CLAIM_NO_SHOW = 1;
+// contestNoShow ships with #17: the button appears as soon as the regenerated ABI has it.
+const CAN_CONTEST = (rideAbi as Abi).some((item) => item.type === "function" && item.name === "contestNoShow");
+
 function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => void }) {
   const { address } = useAccount();
   const settings = useReadContract({ ...ride, functionName: "getConfig" });
@@ -240,14 +245,17 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
   const r = data.data;
   if (data.error) return <Status sub={data.error.message}>Could not read ride {id.toString()}</Status>;
   if (!r || !settings.data || !RIDE_ADDRESS) return <Status sub={`Reading ride ${id.toString()}...`}>One moment</Status>;
+  const config = settings.data;
   const rideAddress = RIDE_ADDRESS;
-  const expiresAt = r.requestedAt + BigInt(settings.data.acceptWindow);
-  const freeUntil = r.arrivedAt + BigInt(settings.data.freeWait);
-  const freeCancelUntil = r.acceptedAt + BigInt(settings.data.freeCancelWindow);
-  const payableAt = r.claimedAt + BigInt(settings.data.challengeWindow);
+  const expiresAt = r.requestedAt + BigInt(config.acceptWindow);
+  const freeUntil = r.arrivedAt + BigInt(config.freeWait);
+  const noShowAt = r.arrivedAt + BigInt(config.noShowWait);
+  const freeCancelUntil = r.acceptedAt + BigInt(config.freeCancelWindow);
+  const payableAt = r.claimedAt + BigInt(config.challengeWindow);
   const locked = r.fare + r.maxWaitFee;
-  const cancelFee = settings.data.cancelFee < locked ? settings.data.cancelFee : locked;
-  const action = (label: string, functionName: "cancel" | "driverLate") =>
+  const cancelFee = config.cancelFee < locked ? config.cancelFee : locked;
+  const platformFee = (r.fare * BigInt(config.feeBps)) / 10_000n;
+  const send = (label: string, functionName: "cancel" | "driverLate" | "confirmDropoff") =>
     tx.send(label, { ...ride, address: rideAddress, functionName, args: [id] }, { from: address });
 
   const details = (
@@ -266,13 +274,14 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
     const open = now < expiresAt;
     return (
       <>
+        <Chip kind={open ? "wait" : "off"}>{open ? "Looking for a driver" : "Expired"}</Chip>
         <Status sub={open ? `The request ends at ${clock(expiresAt)} if nobody accepts.` : "Cancel to get your money back."}>
           {open ? "Looking for a driver" : "No driver accepted in time"}
         </Status>
         {open && <Note>{countdown(expiresAt - now)} left for a driver to accept.</Note>}
         {details}
         <Actions>
-          <Button kind={open ? "quiet" : "go"} disabled={tx.busy} onClick={() => void action("Cancel", "cancel")}>
+          <Button kind={open ? "quiet" : "go"} disabled={tx.busy} onClick={() => void send("Cancel", "cancel")}>
             Cancel ride and get {usdc(locked)} back
           </Button>
         </Actions>
@@ -285,18 +294,19 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
     const free = now < freeCancelUntil;
     return (
       <>
+        <Chip kind={late ? "bad" : "wait"}>{late ? "Driver late" : "Driver on the way"}</Chip>
         <Status sub={`Driver ${short(r.driver)} must arrive before ${clock(r.arriveDeadline)}.`}>
           {late ? "Your driver is late" : "Driver on the way"}
         </Status>
-        {!late && <Note>Arriving within {countdown(r.arriveDeadline - now)}.</Note>}
+        {!late && <Note>Must arrive within {countdown(r.arriveDeadline - now)}.</Note>}
         {details}
         <Actions>
           {late ? (
-            <Button kind="go" disabled={tx.busy} onClick={() => void action("Driver late", "driverLate")}>
-              Get {usdc(locked)} back and the driver's {usdc(settings.data.driverBond)} bond
+            <Button kind="go" disabled={tx.busy} onClick={() => void send("Driver late", "driverLate")}>
+              Get {usdc(locked)} back and the driver's {usdc(config.driverBond)} bond
             </Button>
           ) : (
-            <Button kind={free ? "quiet" : "danger"} disabled={tx.busy} onClick={() => void action("Cancel", "cancel")}>
+            <Button kind={free ? "quiet" : "danger"} disabled={tx.busy} onClick={() => void send("Cancel", "cancel")}>
               {free ? `Cancel for free until ${clock(freeCancelUntil)}` : `Cancel ride, costs ${usdc(cancelFee)}`}
             </Button>
           )}
@@ -306,13 +316,27 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
   }
 
   if (r.status === 3) {
+    const waitSoFar = waitFeeAt(now, r.arrivedAt, config.freeWait, config.waitFeePerMinute, r.maxWaitFee);
+    const capped = waitSoFar >= r.maxWaitFee;
     return (
       <>
+        <Chip kind="wait">Driver waiting</Chip>
         <Status sub="Show your code to the driver to start the ride.">Driver waiting at the pickup</Status>
+        <Amount value={amountOnly(waitSoFar)} label="USDC waiting fee so far" />
         <Note>
-          {now < freeUntil ? `Free waiting ends in ${countdown(freeUntil - now)}. Then ` : "Waiting now costs "}
-          {usdc(settings.data.waitFeePerMinute)} per minute, {usdc(r.maxWaitFee)} at most.
+          {now < freeUntil
+            ? `Waiting is free for ${countdown(freeUntil - now)} more, until ${clock(freeUntil)}. Then ${usdc(config.waitFeePerMinute)} per minute.`
+            : capped
+              ? `Capped at ${usdc(r.maxWaitFee)}: it will not grow any more.`
+              : `Growing by ${usdc(config.waitFeePerMinute)} per minute, ${usdc(r.maxWaitFee)} at most.`}
         </Note>
+        <Rows>
+          <Row label="Free waiting until">{clock(freeUntil)}</Row>
+          <Row label="No-show can be reported from">
+            {clock(noShowAt)}
+            {now < noShowAt && ` (in ${countdown(noShowAt - now)})`}
+          </Row>
+        </Rows>
         <PickupQr commit={r.pickupCommit} />
       </>
     );
@@ -327,29 +351,86 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
         fare={r.fare}
         waitFee={r.waitFee}
         startedAt={r.startedAt}
+        endsBy={r.startedAt + BigInt(config.maxRideDuration)}
+        now={now}
         voucherKey={r.voucherKey}
-        trancheBps={settings.data.trancheBps}
+        trancheBps={config.trancheBps}
+        tx={tx}
+        onArrived={() => void send("Confirm drop-off", "confirmDropoff")}
       />
+    );
+  }
+
+  if (r.status === 5 && r.claim === CLAIM_NO_SHOW) {
+    const open = now < payableAt;
+    return (
+      <>
+        <Chip kind="bad">No-show reported</Chip>
+        <Status sub={`Your driver says you did not come. They get ${usdc(cancelFee)} at ${clock(payableAt)} unless you contest.`}>
+          Your driver reported a no-show
+        </Status>
+        {open && <Note>{countdown(payableAt - now)} left to contest.</Note>}
+        <Rows>
+          <Row label="Cancel fee claimed">{usdc(cancelFee)}</Row>
+          <Row label="Back to you either way">{usdc(locked - cancelFee)}</Row>
+        </Rows>
+        {open && (
+          <>
+            <p className="hint bad" role="note">
+              Contesting does not give you the {usdc(cancelFee)} back: it is destroyed and goes to no one. Your driver also loses
+              their {usdc(config.driverBond)} bond. Contest only if you really were at the pickup.
+            </p>
+            <Actions>
+              {CAN_CONTEST ? (
+                <Button
+                  kind="danger"
+                  disabled={tx.busy}
+                  onClick={() => void tx.send("Contest", { address: rideAddress, abi: rideAbi as Abi, functionName: "contestNoShow", args: [id] }, { from: address })}
+                >
+                  Contest: destroy the {usdc(cancelFee)} cancel fee
+                </Button>
+              ) : (
+                <Note>Contesting is not available on this version of the contract yet.</Note>
+              )}
+            </Actions>
+          </>
+        )}
+      </>
     );
   }
 
   if (r.status === 5) {
     return (
       <>
-        <Status sub={`Paid from ${clock(payableAt)} unless it is contested.`}>The driver asked to be paid</Status>
+        <Chip kind="wait">Payment pending</Chip>
+        <Status sub={`Paid at ${clock(payableAt)} unless it is contested.`}>The driver asked to be paid</Status>
+        {now < payableAt && <Note>{countdown(payableAt - now)} before the payment goes through.</Note>}
         {details}
       </>
     );
   }
 
+  const paid = r.status === COMPLETED;
+  // As paid by confirmDropoff (and the interim finalize): the full fare.
+  // TODO(#23): a partial settle pays a share of the fare; read RideCompleted instead.
+  const toDriver = r.driverNet + r.waitFee;
   return (
     <>
-      <Status sub={`Ride ${id.toString()} is closed.`}>{r.status === COMPLETED ? "Ride paid" : "Ride cancelled"}</Status>
-      <Rows>
-        <Row label="Fare">{usdc(r.fare)}</Row>
-        <Row label="Waiting fee charged">{usdc(r.waitFee)}</Row>
-        <Row label="Distance">{km(r.distance)}</Row>
-      </Rows>
+      <Chip kind={paid ? "done" : "off"}>{paid ? "Paid" : "Cancelled"}</Chip>
+      <Status sub={`Ride ${id.toString()} is closed.`}>{paid ? "Ride paid" : "Ride cancelled"}</Status>
+      {paid ? (
+        <Rows>
+          <Row label="Your driver got">{usdc(toDriver)}</Row>
+          <Row label="Waiting fee, included">{usdc(r.waitFee)}</Row>
+          <Row label="Platform fee">{usdc(platformFee)}</Row>
+          <Row label="Back to you">{usdc(locked - toDriver - platformFee)}</Row>
+        </Rows>
+      ) : (
+        <Rows>
+          <Row label="Fare">{usdc(r.fare)}</Row>
+          <Row label="Distance">{km(r.distance)}</Row>
+        </Rows>
+      )}
       <Actions>
         <Button kind="go" onClick={onNewRide}>Order a new ride</Button>
       </Actions>
@@ -364,17 +445,23 @@ interface OnTheRideProps {
   fare: bigint;
   waitFee: bigint;
   startedAt: bigint;
+  /** startedAt + maxRideDuration: after it anyone can abandon the ride. */
+  endsBy: bigint;
+  now: bigint;
   voucherKey: Address;
   trancheBps: number;
+  tx: Tx;
+  onArrived: () => void;
 }
 
 /** The ride pays itself: the app signs one more tranche each time the car gets closer to the destination. */
-function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, voucherKey, trancheBps }: OnTheRideProps) {
+function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, endsBy, now, voucherKey, trancheBps, tx, onArrived }: OnTheRideProps) {
   const pay = useVouchers({ rideAddress, rideId: id, passenger, fare, voucherKey, trancheBps, active: true });
   const done = pay.signedAmount >= fare;
 
   return (
     <>
+      <Chip kind="move">On the ride</Chip>
       <Status
         sub={
           pay.cannotSign
@@ -391,6 +478,10 @@ function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, vouch
       <Rows>
         <Row label="Still locked">{usdc(fare - pay.signedAmount)}</Row>
         <Row label="Waiting fee charged">{usdc(waitFee)}</Row>
+        <Row label="Ride must end by">
+          {clock(endsBy)}
+          {now < endsBy && endsBy - now < 3_600n && ` (in ${countdown(endsBy - now)})`}
+        </Row>
       </Rows>
 
       {pay.cannotSign && (
@@ -412,15 +503,22 @@ function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, vouch
         )
       )}
 
-      {!pay.cannotSign && !done && (
-        <Actions>
-          {pay.paused ? (
-            <Button kind="go" onClick={() => pay.setPaused(false)}>Resume paying</Button>
+      <p className="hint">
+        "I've arrived" pays the full {usdc(fare)} fare and the {usdc(waitFee)} waiting fee in one wallet transaction. The
+        rest of what you locked comes back to you.
+      </p>
+      <Actions>
+        <Button kind="go" disabled={tx.busy} onClick={onArrived}>
+          I've arrived, pay the full fare
+        </Button>
+        {!pay.cannotSign && !done && (
+          pay.paused ? (
+            <Button onClick={() => pay.setPaused(false)}>Resume paying</Button>
           ) : (
             <Button kind="danger" onClick={() => pay.setPaused(true)}>Stop paying</Button>
-          )}
-        </Actions>
-      )}
+          )
+        )}
+      </Actions>
     </>
   );
 }
