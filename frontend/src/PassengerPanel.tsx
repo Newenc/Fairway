@@ -15,7 +15,7 @@ import { CAN_SIMULATE, useVouchers } from "./lib/useVouchers";
 import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
 import { PickupQr } from "./PickupQr";
-import { Actions, Amount, Button, Chip, Note, Road, Row, Rows, Status } from "./ui";
+import { Actions, Amount, Button, Note, Road, Row, Rows, Status } from "./ui";
 import { amountOnly, clock, countdown, km, usdc } from "./ui/format";
 
 // Completed, Cancelled: nothing left to do on the ride itself.
@@ -274,7 +274,6 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
     const open = now < expiresAt;
     return (
       <>
-        <Chip kind={open ? "wait" : "off"}>{open ? "Looking for a driver" : "Expired"}</Chip>
         <Status sub={open ? `The request ends at ${clock(expiresAt)} if nobody accepts.` : "Cancel to get your money back."}>
           {open ? "Looking for a driver" : "No driver accepted in time"}
         </Status>
@@ -294,7 +293,6 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
     const free = now < freeCancelUntil;
     return (
       <>
-        <Chip kind={late ? "bad" : "wait"}>{late ? "Driver late" : "Driver on the way"}</Chip>
         <Status sub={`Driver ${short(r.driver)} must arrive before ${clock(r.arriveDeadline)}.`}>
           {late ? "Your driver is late" : "Driver on the way"}
         </Status>
@@ -320,7 +318,6 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
     const capped = waitSoFar >= r.maxWaitFee;
     return (
       <>
-        <Chip kind="wait">Driver waiting</Chip>
         <Status sub="Show your code to the driver to start the ride.">Driver waiting at the pickup</Status>
         <Amount value={amountOnly(waitSoFar)} label="USDC waiting fee so far" />
         <Note>
@@ -365,7 +362,6 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
     const open = now < payableAt;
     return (
       <>
-        <Chip kind="bad">No-show reported</Chip>
         <Status sub={`Your driver says you did not come. They get ${usdc(cancelFee)} at ${clock(payableAt)} unless you contest.`}>
           Your driver reported a no-show
         </Status>
@@ -402,7 +398,6 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
   if (r.status === 5) {
     return (
       <>
-        <Chip kind="wait">Payment pending</Chip>
         <Status sub={`Paid at ${clock(payableAt)} unless it is contested.`}>The driver asked to be paid</Status>
         {now < payableAt && <Note>{countdown(payableAt - now)} before the payment goes through.</Note>}
         {details}
@@ -416,7 +411,6 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
   const toDriver = r.driverNet + r.waitFee;
   return (
     <>
-      <Chip kind={paid ? "done" : "off"}>{paid ? "Paid" : "Cancelled"}</Chip>
       <Status sub={`Ride ${id.toString()} is closed.`}>{paid ? "Ride paid" : "Ride cancelled"}</Status>
       {paid ? (
         <Rows>
@@ -461,7 +455,6 @@ function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, endsB
 
   return (
     <>
-      <Chip kind="move">On the ride</Chip>
       <Status
         sub={
           pay.cannotSign
