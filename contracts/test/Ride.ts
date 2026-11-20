@@ -81,6 +81,19 @@ describe("Ride", async function () {
     return ride.write.acceptRide([1n, eta], { account });
   }
 
+  // Started after 5 min of waiting, so waitFee is 2.1 USDC.
+  async function inProgress() {
+    const deployed = await deployFunded();
+    await request(deployed.ride);
+    await accept(deployed.ride);
+    await deployed.ride.write.markArrived([1n], { account: driver.account });
+    const { arrivedAt } = await deployed.ride.read.getRide([1n]);
+    await networkHelpers.time.setNextBlockTimestamp(BigInt(arrivedAt) + 5n * 60n);
+    await deployed.ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
+    const { startedAt } = await deployed.ride.read.getRide([1n]);
+    return { ...deployed, startedAt: BigInt(startedAt) };
+  }
+
   describe("deployment", function () {
     it("stores the token and the config", async function () {
       const { usdc, ride } = await deploy();
@@ -600,19 +613,87 @@ describe("Ride", async function () {
   });
 
   describe("completion", function () {
-    it.todo("confirmDropoff credits driver net + wait, fee to treasury, rest and bond back");
-    // Started after 5 min of waiting, so waitFee is 2.1 USDC.
-    async function inProgress() {
-      const deployed = await deployFunded();
-      await request(deployed.ride);
-      await accept(deployed.ride);
-      await deployed.ride.write.markArrived([1n], { account: driver.account });
-      const { arrivedAt } = await deployed.ride.read.getRide([1n]);
-      await networkHelpers.time.setNextBlockTimestamp(BigInt(arrivedAt) + 5n * 60n);
-      await deployed.ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
-      const { startedAt } = await deployed.ride.read.getRide([1n]);
-      return { ...deployed, startedAt: BigInt(startedAt) };
-    }
+    it("confirmDropoff credits driver net + wait, fee to treasury, rest and bond back", async function () {
+      const { ride } = await inProgress();
+
+      // Running example with 2.10 USDC of waiting fee: driver 18 + 2.10 + 3, treasury 2, passenger 27 - 18 - 2.10 - 2.
+      await viem.assertions.emitWithArgs(
+        ride.write.confirmDropoff([1n], { account: passenger.account }),
+        ride,
+        "RideCompleted",
+        [1n, 23_100_000n, 2_000_000n, 4_900_000n],
+      );
+
+      assert.equal((await ride.read.getRide([1n])).status, COMPLETED);
+      assert.equal(await ride.read.owed([driver.account.address]), 23_100_000n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 2_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 4_900_000n);
+    });
+
+    it("confirmDropoff credits exactly what the contract received for the ride", async function () {
+      const { usdc, ride } = await inProgress();
+      await ride.write.confirmDropoff([1n], { account: passenger.account });
+
+      const credited =
+        (await ride.read.owed([driver.account.address])) +
+        (await ride.read.owed([treasury.account.address])) +
+        (await ride.read.owed([passenger.account.address]));
+      // 27 locked by the passenger + 3 bond from the driver: nothing created, nothing lost.
+      assert.equal(credited, FARE + MAX_WAIT + BOND);
+      assert.equal(credited, await usdc.read.balanceOf([ride.address]));
+    });
+
+    it("confirmDropoff without waiting fee and with a lower driver net gives the difference back", async function () {
+      const { ride } = await deployFunded();
+      const net = 17_000_000n; // 1 USDC less than fare - fee
+      await request(ride, net);
+      await accept(ride);
+      await ride.write.markArrived([1n], { account: driver.account });
+      await ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
+
+      await ride.write.confirmDropoff([1n], { account: passenger.account });
+
+      assert.equal(await ride.read.owed([driver.account.address]), net + BOND);
+      assert.equal(await ride.read.owed([treasury.account.address]), 2_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT - net - 2_000_000n);
+    });
+
+    it("only the passenger can confirmDropoff", async function () {
+      const { ride } = await inProgress();
+
+      for (const account of [driver.account, stranger.account]) {
+        await viem.assertions.revertWithCustomErrorWithArgs(
+          ride.write.confirmDropoff([1n], { account }),
+          ride,
+          "NotPassenger",
+          [getAddress(account.address)],
+        );
+      }
+      assert.equal((await ride.read.getRide([1n])).status, IN_PROGRESS);
+    });
+
+    it("confirmDropoff before pickup or twice reverts WrongStatus", async function () {
+      const { ride } = await deployFunded();
+      await request(ride);
+      await accept(ride);
+      await ride.write.markArrived([1n], { account: driver.account });
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.confirmDropoff([1n], { account: passenger.account }),
+        ride,
+        "WrongStatus",
+        [IN_PROGRESS, ARRIVED],
+      );
+
+      await ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
+      await ride.write.confirmDropoff([1n], { account: passenger.account });
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.confirmDropoff([1n], { account: passenger.account }),
+        ride,
+        "WrongStatus",
+        [IN_PROGRESS, COMPLETED],
+      );
+    });
+
 
     async function claimed() {
       const deployed = await inProgress();
@@ -723,6 +804,31 @@ describe("Ride", async function () {
   });
 
   describe("withdraw after settlement", function () {
-    it.todo("pays owed USDC once and zeroes the balance");
+    it("pays owed USDC once and zeroes the balance", async function () {
+      const { usdc, ride } = await inProgress();
+      await ride.write.confirmDropoff([1n], { account: passenger.account });
+      const before = await usdc.read.balanceOf([driver.account.address]);
+
+      await viem.assertions.emitWithArgs(
+        ride.write.withdraw({ account: driver.account }),
+        ride,
+        "Withdrawn",
+        [getAddress(driver.account.address), 23_100_000n],
+      );
+      assert.equal(await usdc.read.balanceOf([driver.account.address]), before + 23_100_000n);
+      assert.equal(await ride.read.owed([driver.account.address]), 0n);
+
+      await viem.assertions.revertWithCustomError(ride.write.withdraw({ account: driver.account }), ride, "NothingOwed");
+    });
+
+    it("once everyone has withdrawn, the contract holds nothing for the ride", async function () {
+      const { usdc, ride } = await inProgress();
+      await ride.write.confirmDropoff([1n], { account: passenger.account });
+
+      for (const account of [driver.account, treasury.account, passenger.account]) {
+        await ride.write.withdraw({ account });
+      }
+      assert.equal(await usdc.read.balanceOf([ride.address]), 0n);
+    });
   });
 });
