@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { network } from "hardhat";
-import { getAddress, keccak256, stringToHex, zeroAddress } from "viem";
+import { getAddress, keccak256, stringToHex, zeroAddress, zeroHash } from "viem";
 
 // Real-world defaults from docs/contract-spec.md (6-decimal amounts, seconds).
 function config(treasury: `0x${string}`) {
@@ -51,6 +51,7 @@ describe("Ride", async function () {
   // Address of the key the passenger's app would create for the ride.
   const VOUCHER_KEY = getAddress("0x00000000000000000000000000000000000fa120");
   const TRACE_ROOT = keccak256(stringToHex("gps trace"));
+  const CLAIM_NO_SHOW = 1;
   const CLAIM_COMPLETED = 2;
 
   async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
@@ -607,9 +608,170 @@ describe("Ride", async function () {
       );
     });
 
-    it.todo("waiting fee is capped at maxWaitFee");
-    it.todo("claimNoShow only after arrivedAt + noShowWait");
-    it.todo("contestNoShow burns the cancel fee and the driver's bond");
+    it("waiting fee is capped at maxWaitFee", async function () {
+      const { ride, arrivedAt } = await arrived();
+      // 30 min waited: 28 paid minutes would be 19.60 USDC, the cap keeps it at 7.
+      await networkHelpers.time.setNextBlockTimestamp(arrivedAt + 30n * 60n);
+
+      await startRide(ride);
+
+      assert.equal((await ride.read.getRide([1n])).waitFee, MAX_WAIT);
+    });
+
+    // The driver has waited noShowWait and claims the cancel fee.
+    async function noShowClaimed() {
+      const deployed = await arrived();
+      const { noShowWait } = await deployed.ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(deployed.arrivedAt + BigInt(noShowWait));
+      await deployed.ride.write.claimNoShow([1n], { account: driver.account });
+      const { claimedAt } = await deployed.ride.read.getRide([1n]);
+      return { ...deployed, claimedAt: BigInt(claimedAt) };
+    }
+
+    it("claimNoShow only after arrivedAt + noShowWait", async function () {
+      const { ride, arrivedAt } = await arrived();
+      const { noShowWait } = await ride.read.getConfig();
+      const availableAt = arrivedAt + BigInt(noShowWait);
+
+      await networkHelpers.time.setNextBlockTimestamp(availableAt - 1n);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.claimNoShow([1n], { account: driver.account }),
+        ride,
+        "TooEarly",
+        [availableAt],
+      );
+
+      await networkHelpers.time.setNextBlockTimestamp(availableAt);
+      await viem.assertions.emitWithArgs(
+        ride.write.claimNoShow([1n], { account: driver.account }),
+        ride,
+        "Claimed",
+        [1n, CLAIM_NO_SHOW, zeroHash],
+      );
+      const r = await ride.read.getRide([1n]);
+      assert.equal(r.status, CLAIMED);
+      assert.equal(r.claim, CLAIM_NO_SHOW);
+      assert.equal(r.claimedAt, availableAt);
+      // No money moves on the claim.
+      assert.equal(await ride.read.owed([driver.account.address]), 0n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 0n);
+    });
+
+    it("only the driver can claimNoShow, and only once arrived", async function () {
+      const { ride, arrivedAt } = await arrived();
+      const { noShowWait } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(arrivedAt + BigInt(noShowWait));
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.claimNoShow([1n], { account: passenger.account }),
+        ride,
+        "NotDriver",
+        [getAddress(passenger.account.address)],
+      );
+
+      const fresh = await deployFunded();
+      await request(fresh.ride);
+      await accept(fresh.ride);
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        fresh.ride.write.claimNoShow([1n], { account: driver.account }),
+        fresh.ride,
+        "WrongStatus",
+        [ARRIVED, ACCEPTED],
+      );
+    });
+
+    it("an uncontested no-show pays the cancel fee after challengeWindow", async function () {
+      const { ride, claimedAt } = await noShowClaimed();
+      const { challengeWindow } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(claimedAt + BigInt(challengeWindow));
+
+      await ride.write.finalize([1n], { account: stranger.account });
+
+      // Driver: 7.20 cancel fee + 3 bond back, no waiting fee on top. Passenger: 27 - 7.20.
+      assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
+      assert.equal(await ride.read.owed([driver.account.address]), CANCEL_FEE + BOND);
+      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT - CANCEL_FEE);
+    });
+
+    it("contestNoShow burns the cancel fee and the driver's bond", async function () {
+      const { usdc, ride } = await noShowClaimed();
+      const burn = await ride.read.BURN();
+
+      await viem.assertions.emitWithArgs(
+        ride.write.contestNoShow([1n], { account: passenger.account }),
+        ride,
+        "RideCancelled",
+        [1n, getAddress(passenger.account.address), 0n, 19_800_000n],
+      );
+
+      assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
+      assert.equal(await ride.read.owed([passenger.account.address]), 19_800_000n);
+      assert.equal(await ride.read.owed([driver.account.address]), 0n);
+      assert.equal(await ride.read.owed([burn]), 10_200_000n);
+      // 19.80 + 10.20 = 27 locked + 3 bond: nothing created, nothing lost.
+      assert.equal(19_800_000n + 10_200_000n, await usdc.read.balanceOf([ride.address]));
+    });
+
+    it("contestNoShow after challengeWindow reverts TooLate, and then finalize pays", async function () {
+      const { ride, claimedAt } = await noShowClaimed();
+      const { challengeWindow } = await ride.read.getConfig();
+      const deadline = claimedAt + BigInt(challengeWindow);
+      await networkHelpers.time.setNextBlockTimestamp(deadline);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.contestNoShow([1n], { account: passenger.account }),
+        ride,
+        "TooLate",
+        [deadline],
+      );
+      await ride.write.finalize([1n], { account: stranger.account });
+      assert.equal(await ride.read.owed([driver.account.address]), CANCEL_FEE + BOND);
+    });
+
+    it("only the passenger can contestNoShow", async function () {
+      const { ride } = await noShowClaimed();
+
+      for (const account of [driver.account, stranger.account]) {
+        await viem.assertions.revertWithCustomErrorWithArgs(
+          ride.write.contestNoShow([1n], { account }),
+          ride,
+          "NotPassenger",
+          [getAddress(account.address)],
+        );
+      }
+    });
+
+    it("a contested no-show cannot be finalized or contested again", async function () {
+      const { ride, claimedAt } = await noShowClaimed();
+      await ride.write.contestNoShow([1n], { account: passenger.account });
+      const { challengeWindow } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(claimedAt + BigInt(challengeWindow));
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.finalize([1n], { account: stranger.account }),
+        ride,
+        "WrongStatus",
+        [CLAIMED, CANCELLED],
+      );
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.contestNoShow([1n], { account: passenger.account }),
+        ride,
+        "WrongStatus",
+        [CLAIMED, CANCELLED],
+      );
+    });
+
+    it("a completed-ride claim cannot be contested as a no-show", async function () {
+      const { ride } = await arrived();
+      await startRide(ride);
+      await ride.write.claimCompleted([1n, TRACE_ROOT], { account: driver.account });
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.contestNoShow([1n], { account: passenger.account }),
+        ride,
+        "WrongClaim",
+        [CLAIM_NO_SHOW, CLAIM_COMPLETED],
+      );
+    });
   });
 
   describe("completion", function () {

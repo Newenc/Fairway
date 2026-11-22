@@ -241,6 +241,22 @@ export const rideAbi = [
   {
     "inputs": [
       {
+        "internalType": "enum Ride.ClaimKind",
+        "name": "expected",
+        "type": "uint8"
+      },
+      {
+        "internalType": "enum Ride.ClaimKind",
+        "name": "actual",
+        "type": "uint8"
+      }
+    ],
+    "name": "WrongClaim",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "enum Ride.Status",
         "name": "expected",
         "type": "uint8"
@@ -593,6 +609,19 @@ export const rideAbi = [
       }
     ],
     "name": "confirmDropoff",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "rideId",
+        "type": "uint256"
+      }
+    ],
+    "name": "contestNoShow",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
