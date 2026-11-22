@@ -107,6 +107,7 @@ contract Ride is ReentrancyGuard {
     error NetBelowMinimum(uint256 driverNet, uint256 minimum);
     error NetAboveFare(uint256 driverNet, uint256 fare);
     error WrongStatus(Status expected, Status actual);
+    error WrongClaim(ClaimKind expected, ClaimKind actual);
     error NotPassenger(address caller);
     error NotDriver(address caller);
     error TooEarly(uint64 availableAt);
@@ -238,9 +239,20 @@ contract Ride is ReentrancyGuard {
         emit RideStarted(rideId, r.startedAt);
     }
 
+    /// @notice The passenger never came: after noShowWait the driver claims the cancel fee.
+    /// Nothing moves yet: the passenger can contest within challengeWindow, otherwise
+    /// finalize pays it (_payNoShow). No waiting fee on top.
     function claimNoShow(uint256 rideId) external {
-        rideId;
-        revert NotImplemented();
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Arrived);
+        if (msg.sender != r.driver) revert NotDriver(msg.sender);
+        uint64 availableAt = r.arrivedAt + _config.noShowWait;
+        if (block.timestamp < availableAt) revert TooEarly(availableAt);
+
+        r.status = Status.Claimed;
+        r.claim = ClaimKind.NoShow;
+        r.claimedAt = uint64(block.timestamp);
+        emit Claimed(rideId, ClaimKind.NoShow, bytes32(0));
     }
 
     /// @notice Interim ending, replaced by settle (#23): the driver claims and anyone finalizes after challengeWindow.
@@ -294,6 +306,28 @@ contract Ride is ReentrancyGuard {
         owed[r.passenger] += refund;
         owed[r.driver] += c.driverBond;
         emit RideCancelled(rideId, msg.sender, c.driverBond, refund);
+    }
+
+    /// @notice The passenger says they were at the pickup. No arbiter can tell who is right, so
+    /// lying must not pay: the cancel fee and the driver's bond are burned, and the passenger
+    /// gets the rest of what they locked. An absent passenger pays the cancel fee either way;
+    /// a driver who invents a no-show loses the bond.
+    function contestNoShow(uint256 rideId) external {
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.Claimed);
+        if (r.claim != ClaimKind.NoShow) revert WrongClaim(ClaimKind.NoShow, r.claim);
+        if (msg.sender != r.passenger) revert NotPassenger(msg.sender);
+        Config storage c = _config;
+        uint64 deadline = r.claimedAt + c.challengeWindow;
+        if (block.timestamp >= deadline) revert TooLate(deadline);
+
+        uint256 locked = r.fare + r.maxWaitFee;
+        uint256 fee = c.cancelFee > locked ? locked : c.cancelFee;
+        uint256 refund = locked - fee;
+        r.status = Status.Cancelled;
+        owed[BURN] += fee + c.driverBond;
+        owed[r.passenger] += refund;
+        emit RideCancelled(rideId, msg.sender, 0, refund);
     }
 
     /// @notice The claim was not contested within challengeWindow: it executes.

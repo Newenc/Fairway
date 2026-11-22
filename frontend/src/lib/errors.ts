@@ -38,6 +38,7 @@ const RIDE_ERRORS: Record<RideErrorName, (args: readonly unknown[]) => string> =
   SafeERC20FailedOperation: () => "The USDC transfer failed.",
   TooEarly: ([availableAt]) => `Too early: available at ${time(availableAt)}.`,
   TooLate: ([deadline]) => `Too late: the deadline was ${time(deadline)}.`,
+  WrongClaim: () => "Only a no-show can be contested: this ride's driver asked to be paid for the ride itself.",
   WrongStatus: ([expected, actual]) =>
     Number(actual) === 0
       ? "This ride does not exist."

@@ -64,7 +64,7 @@ Burned USDC is credited to `owed[BURN]` (`0x000000000000000000000000000000000000
 
 Example: fare 20 USDC, `maxWaitFee` 7 USDC, so the passenger locks 27 USDC. Fee 10%, so `driverNet` = 18 USDC.
 
-Not implemented yet: `settle` and the burned tranche (#23), `contestNoShow` (#17). Until `settle` lands, `claimCompleted` then `finalize` remains in the code as an interim ending; #23 removes it.
+Not implemented yet: `settle` and the burned tranche (#23). Until `settle` lands, `claimCompleted` then `finalize` remains in the code as an interim ending; #23 removes it.
 
 | From | Function | Caller | Condition | Money | To |
 |---|---|---|---|---|---|
