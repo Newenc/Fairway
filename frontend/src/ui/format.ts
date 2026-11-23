@@ -14,9 +14,10 @@ export function clock(seconds: bigint): string {
   return new Date(Number(seconds) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-/** Seconds left as m:ss, never negative. */
+/** Time left, never negative: m:ss under an hour, "23 h 59 min" above. */
 export function countdown(seconds: bigint): string {
   const s = Number(seconds > 0n ? seconds : 0n);
+  if (s >= 3_600) return `${Math.floor(s / 3_600)} h ${String(Math.floor((s % 3_600) / 60)).padStart(2, "0")} min`;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
