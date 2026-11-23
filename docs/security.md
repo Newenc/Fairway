@@ -31,7 +31,7 @@ No reentrancy, arbitrary send, unchecked transfer or access control finding.
 | `timestamp` | every deadline check | Dismissed. Deadlines are minutes to hours; the Base sequencer can only skew `block.timestamp` by seconds, which moves a deadline by seconds and never moves money to a wrong party. |
 | `assembly` | OpenZeppelin `SafeERC20`, `StorageSlot` | Dismissed: audited library code. |
 | `pragma`, `solc-version` | OpenZeppelin interfaces (`>=0.4.16`, `>=0.6.2`, `^0.8.20`) | Dismissed: everything is compiled with 0.8.34, which has none of the listed bugs. |
-| `redundant-statements` | stubs of `confirmDropoff`, `claimNoShow` | Temporary: they disappear with #17 and #18. The dispute stubs are gone with the arbiter. Rerun before the freeze. |
+| `redundant-statements` | stubs of unwritten functions | Gone: `confirmDropoff`, `claimNoShow` and `contestNoShow` are written, the dispute stubs left with the arbiter. Slither has not been rerun since: rerun before the freeze. |
 
 ## Threat model
 
@@ -67,7 +67,9 @@ Nothing to gain. `Ride` never reads a price, a token balance or a vote: every pa
 | Driver | Marks arrival early to charge waiting time | Capped by `maxWaitFee`, which the passenger chose and saw when ordering. |
 | Driver | Accepts rides and never comes | `driverLate`: the passenger gets everything back plus the bond. |
 | Driver | Claims a ride that never happened | Today: `claimCompleted` then `finalize`, with no way to contest. Planned: paid only what the passenger's app signed (`settle`). |
+| Driver | Reports a no-show while the passenger was there | The passenger contests within `challengeWindow`: the cancel fee and the driver's bond are burned. The driver gains nothing and loses the bond (tested). |
 | Passenger | Never confirms the dropoff | Today: `claimCompleted` then `finalize`. Planned: the driver settles with the last voucher, and one unsigned tranche is burned so stopping early saves nothing. |
+| Passenger | Contests a no-show they really caused | Pays the same cancel fee as without contesting: it is burned instead of going to the driver. Nothing is gained, but contesting costs the passenger nothing more either, and the honest driver loses the fee and the bond: a known weakness (see [contract-spec.md](contract-spec.md), open points). |
 | Passenger | Cancels after the driver drove to the pickup | `cancelFee` to the driver once `freeCancelWindow` is over. |
 | Passenger | Spams ride requests | Each request locks the passenger's own USDC; unaccepted ones expire. |
 
@@ -87,12 +89,13 @@ Nothing to gain. `Ride` never reads a price, a token balance or a vote: every pa
 ## Invariant tests
 
 `contracts/invariant/` runs Foundry next to the Hardhat suite: `npm run test:invariant` in `contracts/` (needs [Foundry](https://getfoundry.sh)).
-A handler plays 4 actors who request, accept, arrive, start, claim, cancel, expire, time out, finalize, abandon and withdraw at random, with short (minutes) and long (hours) time jumps. Each run is 100 calls, 256 runs.
+A handler plays 4 actors who request, accept, arrive, start, confirm the dropoff, claim a ride or a no-show, contest, cancel, expire, time out, finalize, abandon and withdraw at random, with short (minutes) and long (hours) time jumps. Each run is 100 calls, 256 runs.
 
 | Invariant | Meaning |
 |---|---|
-| `invariant_balanceEqualsDebts` | The contract's USDC balance equals what it owes (`owed`) plus what unsettled rides still lock. No USDC is created, lost or stuck. |
+| `invariant_balanceEqualsDebts` | The contract's USDC balance equals what it owes (`owed`, burned amounts included) plus what unsettled rides still lock. No USDC is created, lost or stuck. |
+| `invariant_burnedStaysInContract` | The burn address never receives USDC: burned amounts stay in the contract, out of everyone's reach. |
 | `invariant_rideBounds` | Every ride keeps `waitFee <= maxWaitFee`, `driverNet + fee <= fare`, and a driver different from its passenger. |
 
-Checked by mutation: paying the driver 1 unit too much in `finalize`, or forgetting the driver's bond in `abandon`, both make `invariant_balanceEqualsDebts` fail.
-`settle` and `contestNoShow` join the handler once they land; burned amounts count as debts (`owed[BURN]`).
+Checked by mutation: paying the driver 1 unit too much on a completed ride, forgetting the driver's bond in `abandon`, or forgetting to burn the bond in `contestNoShow` each make `invariant_balanceEqualsDebts` fail.
+`settle` joins the handler once it lands (#23).
