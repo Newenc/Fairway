@@ -116,6 +116,28 @@ contract RideHandler is Test {
         try ride.abandon(id) {} catch {}
     }
 
+    function claimNoShow(uint256 rideSeed) external {
+        uint256 id = _ride(rideSeed);
+        if (id == 0) return;
+        vm.prank(_driver(id));
+        try ride.claimNoShow(id) {} catch {}
+    }
+
+    function contestNoShow(uint256 rideSeed, uint256 who) external {
+        uint256 id = _ride(rideSeed);
+        if (id == 0) return;
+        // Mostly the passenger; sometimes someone who has no right to contest.
+        vm.prank(who % 4 == 0 ? _actor(who) : ride.getRide(id).passenger);
+        try ride.contestNoShow(id) {} catch {}
+    }
+
+    function confirmDropoff(uint256 rideSeed, uint256 who) external {
+        uint256 id = _ride(rideSeed);
+        if (id == 0) return;
+        vm.prank(who % 4 == 0 ? _actor(who) : ride.getRide(id).passenger);
+        try ride.confirmDropoff(id) {} catch {}
+    }
+
     function finalize(uint256 rideSeed, uint256 actorSeed) external {
         uint256 id = _ride(rideSeed);
         if (id == 0) return;
