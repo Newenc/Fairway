@@ -52,6 +52,8 @@ contract RideInvariantTest is Test {
     function _owedTotal() internal view returns (uint256 total) {
         for (uint256 i; i < handler.actorCount(); i++) total += ride.owed(handler.actors(i));
         total += ride.owed(treasury);
+        // Burned amounts stay in the contract for ever: a debt nobody can collect.
+        total += ride.owed(ride.BURN());
     }
 
     /// The contract holds exactly what it owes plus what open rides lock: no USDC is created, lost or stuck.
@@ -60,6 +62,11 @@ contract RideInvariantTest is Test {
         uint256 locked;
         for (uint256 id = 1; id <= ride.rideCount(); id++) locked += _locked(ride.getRide(id), bond);
         assertEq(usdc.balanceOf(address(ride)), _owedTotal() + locked);
+    }
+
+    /// Nobody holds the burn address, so nothing ever leaves through it.
+    function invariant_burnedStaysInContract() public view {
+        assertEq(usdc.balanceOf(ride.BURN()), 0);
     }
 
     /// Every ride stays within the bounds its passenger agreed to.
