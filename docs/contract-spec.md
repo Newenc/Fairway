@@ -94,7 +94,7 @@ A contested no-show cannot be judged by the contract, so lying must not pay: a p
 
 ## Open points
 
-- Contested no-show: an honest passenger can lose `cancelFee` to a driver willing to lose the bond. The weakest rule of the design.
+- Contested no-show: an honest passenger can lose `cancelFee` to a driver willing to lose the bond. The other way round, an absent passenger can contest at no extra cost and make an honest driver lose the fee and the bond. Lying never pays, but spite is cheap: the weakest rule of the design.
 - `markArrived` is the driver's word: it can inflate waiting time, bounded by `maxWaitFee`.
 - The passenger's app must stay open during the ride: mobile browsers stop GPS in the background. The app catches up when reopened, since it signs a remaining distance, not steps.
 - Distance is measured as the crow flies: on a route that first moves away from the destination, the first vouchers come late.
