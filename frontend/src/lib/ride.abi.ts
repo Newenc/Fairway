@@ -89,6 +89,22 @@ export const rideAbi = [
     "type": "constructor"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "fare",
+        "type": "uint256"
+      }
+    ],
+    "name": "AmountAboveFare",
+    "type": "error"
+  },
+  {
     "inputs": [],
     "name": "BadPickupSecret",
     "type": "error"
@@ -102,6 +118,11 @@ export const rideAbi = [
       }
     ],
     "name": "BadTranche",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "BadVoucher",
     "type": "error"
   },
   {
@@ -129,6 +150,11 @@ export const rideAbi = [
       }
     ],
     "name": "FeeTooHigh",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidShortString",
     "type": "error"
   },
   {
@@ -219,6 +245,17 @@ export const rideAbi = [
   {
     "inputs": [
       {
+        "internalType": "string",
+        "name": "str",
+        "type": "string"
+      }
+    ],
+    "name": "StringTooLong",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "uint64",
         "name": "availableAt",
         "type": "uint64"
@@ -289,12 +326,6 @@ export const rideAbi = [
         "internalType": "enum Ride.ClaimKind",
         "name": "kind",
         "type": "uint8"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "traceRoot",
-        "type": "bytes32"
       }
     ],
     "name": "Claimed",
@@ -317,6 +348,12 @@ export const rideAbi = [
       }
     ],
     "name": "DriverArrived",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [],
+    "name": "EIP712DomainChanged",
     "type": "event"
   },
   {
@@ -526,6 +563,19 @@ export const rideAbi = [
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "VOUCHER_TYPEHASH",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "uint256",
@@ -565,24 +615,6 @@ export const rideAbi = [
       }
     ],
     "name": "cancel",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "rideId",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "traceRoot",
-        "type": "bytes32"
-      }
-    ],
-    "name": "claimCompleted",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -637,6 +669,49 @@ export const rideAbi = [
     "name": "driverLate",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "eip712Domain",
+    "outputs": [
+      {
+        "internalType": "bytes1",
+        "name": "fields",
+        "type": "bytes1"
+      },
+      {
+        "internalType": "string",
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "internalType": "string",
+        "name": "version",
+        "type": "string"
+      },
+      {
+        "internalType": "uint256",
+        "name": "chainId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "verifyingContract",
+        "type": "address"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "salt",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "extensions",
+        "type": "uint256[]"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -818,11 +893,6 @@ export const rideAbi = [
             "type": "bytes32"
           },
           {
-            "internalType": "bytes32",
-            "name": "traceRoot",
-            "type": "bytes32"
-          },
-          {
             "internalType": "address",
             "name": "voucherKey",
             "type": "address"
@@ -958,6 +1028,29 @@ export const rideAbi = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "rideId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bytes",
+        "name": "signature",
+        "type": "bytes"
+      }
+    ],
+    "name": "settle",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {

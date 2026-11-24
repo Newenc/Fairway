@@ -21,6 +21,10 @@ const status = (value: unknown) => STATUS[Number(value)] ?? `status ${String(val
  * contract gains an error, TypeScript fails here until it has a sentence.
  */
 const RIDE_ERRORS: Record<RideErrorName, (args: readonly unknown[]) => string> = {
+  AmountAboveFare: () => "The signed payment is above this ride’s fare.",
+  BadVoucher: () => "This payment voucher is invalid for the ride, contract or network.",
+  InvalidShortString: () => "The contract metadata is invalid.",
+  StringTooLong: () => "The contract metadata is too long.",
   BadPickupSecret: () => "Wrong pickup secret: scan the passenger's QR code again.",
   BadTranche: ([trancheBps]) => `A tranche of ${Number(trancheBps) / 100}% of the fare is not allowed.`,
   EtaTooLong: ([, maximum]) => `ETA too long: ${Number(maximum) / 60} minutes at most.`,
@@ -38,7 +42,7 @@ const RIDE_ERRORS: Record<RideErrorName, (args: readonly unknown[]) => string> =
   SafeERC20FailedOperation: () => "The USDC transfer failed.",
   TooEarly: ([availableAt]) => `Too early: available at ${time(availableAt)}.`,
   TooLate: ([deadline]) => `Too late: the deadline was ${time(deadline)}.`,
-  WrongClaim: () => "Only a no-show can be contested: this ride's driver asked to be paid for the ride itself.",
+  WrongClaim: () => "This ride has no no-show claim to execute or contest.",
   WrongStatus: ([expected, actual]) =>
     Number(actual) === 0
       ? "This ride does not exist."

@@ -15,3 +15,6 @@ contracts/cache_forge/
 .env
 .env.*
 !.env.example
+
+# Recreated by the disposable local demo node
+contracts/ignition/deployments/chain-31337/

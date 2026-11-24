@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { network } from "hardhat";
 import { getAddress, keccak256, stringToHex, zeroAddress, zeroHash } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 
 // Real-world defaults from docs/contract-spec.md (6-decimal amounts, seconds).
 function config(treasury: `0x${string}`) {
@@ -26,6 +27,8 @@ function config(treasury: `0x${string}`) {
 describe("Ride", async function () {
   const { viem, networkHelpers } = await network.create();
   const [deployer, passenger, driver, , treasury, stranger] = await viem.getWalletClients();
+  const publicClient = await viem.getPublicClient();
+  const CHAIN_ID = await publicClient.getChainId();
 
   // Running example from the issues: fare 20, max waiting fee 7, so 27 locked; fee 2, driver net 18.
   const FARE = 20_000_000n;
@@ -48,11 +51,44 @@ describe("Ride", async function () {
   const PICKUP_SECRET = stringToHex("pickup secret", { size: 32 });
   const WRONG_PICKUP_SECRET = stringToHex("wrong pickup secret", { size: 32 });
   const COMMIT = keccak256(PICKUP_SECRET);
-  // Address of the key the passenger's app would create for the ride.
-  const VOUCHER_KEY = getAddress("0x00000000000000000000000000000000000fa120");
-  const TRACE_ROOT = keccak256(stringToHex("gps trace"));
+  const voucherAccount = privateKeyToAccount(
+    "0x1111111111111111111111111111111111111111111111111111111111111111",
+  );
+  const otherAccount = privateKeyToAccount(
+    "0x2222222222222222222222222222222222222222222222222222222222222222",
+  );
+  const VOUCHER_KEY = voucherAccount.address;
   const CLAIM_NO_SHOW = 1;
-  const CLAIM_COMPLETED = 2;
+
+  const VOUCHER_TYPES = {
+    Voucher: [
+      { name: "rideId", type: "uint256" },
+      { name: "amount", type: "uint256" },
+    ],
+  } as const;
+
+  function signVoucher(
+    rideAddress: `0x${string}`,
+    rideId: bigint,
+    amount: bigint,
+    options: {
+      account?: typeof voucherAccount;
+      chainId?: number;
+      verifyingContract?: `0x${string}`;
+    } = {},
+  ) {
+    return (options.account ?? voucherAccount).signTypedData({
+      domain: {
+        name: "Fairway",
+        version: "1",
+        chainId: options.chainId ?? CHAIN_ID,
+        verifyingContract: options.verifyingContract ?? rideAddress,
+      },
+      types: VOUCHER_TYPES,
+      primaryType: "Voucher",
+      message: { rideId, amount },
+    });
+  }
 
   async function deploy(overrides: Partial<ReturnType<typeof config>> = {}) {
     const usdc = await viem.deployContract("MockUSDC");
@@ -93,6 +129,15 @@ describe("Ride", async function () {
     await deployed.ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
     const { startedAt } = await deployed.ride.read.getRide([1n]);
     return { ...deployed, startedAt: BigInt(startedAt) };
+  }
+
+  async function inProgressWithoutWait() {
+    const deployed = await deployFunded();
+    await request(deployed.ride);
+    await accept(deployed.ride);
+    await deployed.ride.write.markArrived([1n], { account: driver.account });
+    await deployed.ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
+    return deployed;
   }
 
   describe("deployment", function () {
@@ -646,7 +691,7 @@ describe("Ride", async function () {
         ride.write.claimNoShow([1n], { account: driver.account }),
         ride,
         "Claimed",
-        [1n, CLAIM_NO_SHOW, zeroHash],
+        [1n, CLAIM_NO_SHOW],
       );
       const r = await ride.read.getRide([1n]);
       assert.equal(r.status, CLAIMED);
@@ -690,6 +735,20 @@ describe("Ride", async function () {
       assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
       assert.equal(await ride.read.owed([driver.account.address]), CANCEL_FEE + BOND);
       assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT - CANCEL_FEE);
+    });
+
+    it("finalize before the no-show challengeWindow reverts TooEarly", async function () {
+      const { ride, claimedAt } = await noShowClaimed();
+      const { challengeWindow } = await ride.read.getConfig();
+      await networkHelpers.time.setNextBlockTimestamp(claimedAt + BigInt(challengeWindow) - 1n);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.finalize([1n], { account: stranger.account }),
+        ride,
+        "TooEarly",
+        [claimedAt + BigInt(challengeWindow)],
+      );
+      assert.equal((await ride.read.getRide([1n])).status, CLAIMED);
     });
 
     it("contestNoShow burns the cancel fee and the driver's bond", async function () {
@@ -760,16 +819,17 @@ describe("Ride", async function () {
       );
     });
 
-    it("a completed-ride claim cannot be contested as a no-show", async function () {
+    it("a settled ride cannot be contested as a no-show", async function () {
       const { ride } = await arrived();
       await startRide(ride);
-      await ride.write.claimCompleted([1n, TRACE_ROOT], { account: driver.account });
+      const signature = await signVoucher(ride.address, 1n, FARE);
+      await ride.write.settle([1n, FARE, signature], { account: driver.account });
 
       await viem.assertions.revertWithCustomErrorWithArgs(
         ride.write.contestNoShow([1n], { account: passenger.account }),
         ride,
-        "WrongClaim",
-        [CLAIM_NO_SHOW, CLAIM_COMPLETED],
+        "WrongStatus",
+        [CLAIMED, COMPLETED],
       );
     });
   });
@@ -856,70 +916,7 @@ describe("Ride", async function () {
       );
     });
 
-
-    async function claimed() {
-      const deployed = await inProgress();
-      await deployed.ride.write.claimCompleted([1n, TRACE_ROOT], { account: driver.account });
-      const { claimedAt } = await deployed.ride.read.getRide([1n]);
-      return { ...deployed, claimedAt: BigInt(claimedAt) };
-    }
-
-    it("claimCompleted opens the challenge window", async function () {
-      const { ride } = await inProgress();
-
-      await viem.assertions.revertWithCustomErrorWithArgs(
-        ride.write.claimCompleted([1n, TRACE_ROOT], { account: passenger.account }),
-        ride,
-        "NotDriver",
-        [getAddress(passenger.account.address)],
-      );
-      await viem.assertions.emitWithArgs(
-        ride.write.claimCompleted([1n, TRACE_ROOT], { account: driver.account }),
-        ride,
-        "Claimed",
-        [1n, CLAIM_COMPLETED, TRACE_ROOT],
-      );
-
-      const r = await ride.read.getRide([1n]);
-      assert.equal(r.status, CLAIMED);
-      assert.equal(r.claim, CLAIM_COMPLETED);
-      assert.equal(r.traceRoot, TRACE_ROOT);
-      assert.ok(r.claimedAt > 0n);
-    });
-
-    it("finalize after challengeWindow executes the claim", async function () {
-      const { ride, claimedAt } = await claimed();
-      const { challengeWindow } = await ride.read.getConfig();
-      await networkHelpers.time.setNextBlockTimestamp(claimedAt + BigInt(challengeWindow));
-
-      await viem.assertions.emitWithArgs(
-        ride.write.finalize([1n], { account: stranger.account }),
-        ride,
-        "RideCompleted",
-        [1n, 23_100_000n, 2_000_000n, 4_900_000n],
-      );
-
-      assert.equal((await ride.read.getRide([1n])).status, COMPLETED);
-      assert.equal(await ride.read.owed([driver.account.address]), 23_100_000n);
-      assert.equal(await ride.read.owed([treasury.account.address]), 2_000_000n);
-      assert.equal(await ride.read.owed([passenger.account.address]), 4_900_000n);
-    });
-
-    it("finalize before challengeWindow reverts TooEarly", async function () {
-      const { ride, claimedAt } = await claimed();
-      const { challengeWindow } = await ride.read.getConfig();
-      await networkHelpers.time.setNextBlockTimestamp(claimedAt + BigInt(challengeWindow) - 1n);
-
-      await viem.assertions.revertWithCustomErrorWithArgs(
-        ride.write.finalize([1n], { account: stranger.account }),
-        ride,
-        "TooEarly",
-        [claimedAt + BigInt(challengeWindow)],
-      );
-      assert.equal((await ride.read.getRide([1n])).status, CLAIMED);
-    });
-
-    it("anyone can abandon after maxRideDuration with no claim", async function () {
+    it("anyone can abandon after maxRideDuration: waiting fee, one tranche, then refunds", async function () {
       const { ride, startedAt } = await inProgress();
       const { maxRideDuration } = await ride.read.getConfig();
       const availableAt = startedAt + BigInt(maxRideDuration);
@@ -937,15 +934,18 @@ describe("Ride", async function () {
         ride.write.abandon([1n], { account: stranger.account }),
         ride,
         "RideCancelled",
-        [1n, getAddress(stranger.account.address), BOND, FARE + MAX_WAIT],
+        [1n, getAddress(stranger.account.address), 5_100_000n, 23_900_000n],
       );
       assert.equal((await ride.read.getRide([1n])).status, CANCELLED);
-      assert.equal(await ride.read.owed([passenger.account.address]), FARE + MAX_WAIT);
-      assert.equal(await ride.read.owed([driver.account.address]), BOND);
+      assert.equal(await ride.read.owed([passenger.account.address]), 23_900_000n);
+      assert.equal(await ride.read.owed([driver.account.address]), 5_100_000n);
+      assert.equal(await ride.read.owed([await ride.read.BURN()]), 1_000_000n);
     });
 
-    it("abandon is closed once the driver has claimed", async function () {
-      const { ride, startedAt } = await claimed();
+    it("abandon is closed once the driver has settled", async function () {
+      const { ride, startedAt } = await inProgress();
+      const signature = await signVoucher(ride.address, 1n, FARE);
+      await ride.write.settle([1n, FARE, signature], { account: driver.account });
       const { maxRideDuration } = await ride.read.getConfig();
       await networkHelpers.time.setNextBlockTimestamp(startedAt + BigInt(maxRideDuration));
 
@@ -953,16 +953,186 @@ describe("Ride", async function () {
         ride.write.abandon([1n], { account: stranger.account }),
         ride,
         "WrongStatus",
-        [IN_PROGRESS, CLAIMED],
+        [IN_PROGRESS, COMPLETED],
       );
     });
   });
 
   describe("vouchers", function () {
-    it.todo("settle with a full voucher pays like confirmDropoff");
-    it.todo("settle with a partial voucher burns one tranche");
-    it.todo("a signature by another key, for another ride or for another amount reverts");
-    it.todo("only the driver can settle, and only once");
+    it("settle with a full voucher pays like confirmDropoff", async function () {
+      const { ride } = await inProgress();
+      const signature = await signVoucher(ride.address, 1n, FARE);
+
+      await viem.assertions.emitWithArgs(
+        ride.write.settle([1n, FARE, signature], { account: driver.account }),
+        ride,
+        "RideCompleted",
+        [1n, 23_100_000n, 2_000_000n, 4_900_000n],
+      );
+      assert.equal((await ride.read.getRide([1n])).status, COMPLETED);
+      assert.equal(await ride.read.owed([driver.account.address]), 23_100_000n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 2_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 4_900_000n);
+      assert.equal(await ride.read.owed([await ride.read.BURN()]), 0n);
+    });
+
+    it("settle with a partial voucher burns one tranche", async function () {
+      const { usdc, ride } = await inProgress();
+      const amount = 14_000_000n;
+      const signature = await signVoucher(ride.address, 1n, amount);
+
+      await viem.assertions.emitWithArgs(
+        ride.write.settle([1n, amount, signature], { account: driver.account }),
+        ride,
+        "RideCompleted",
+        [1n, 17_700_000n, 1_400_000n, 9_900_000n],
+      );
+
+      const burn = await ride.read.BURN();
+      assert.equal(await ride.read.owed([driver.account.address]), 17_700_000n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 1_400_000n);
+      assert.equal(await ride.read.owed([burn]), 1_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 9_900_000n);
+      const credited =
+        17_700_000n +
+        1_400_000n +
+        1_000_000n +
+        9_900_000n;
+      assert.equal(credited, FARE + MAX_WAIT + BOND);
+      assert.equal(credited, await usdc.read.balanceOf([ride.address]));
+    });
+
+    it("19 of 20 signed leaves only the unused waiting fee with the passenger", async function () {
+      const { ride } = await inProgress();
+      const amount = 19_000_000n;
+      const signature = await signVoucher(ride.address, 1n, amount);
+
+      await ride.write.settle([1n, amount, signature], { account: driver.account });
+
+      assert.equal(await ride.read.owed([driver.account.address]), 22_200_000n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 1_900_000n);
+      assert.equal(await ride.read.owed([await ride.read.BURN()]), 1_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 4_900_000n);
+    });
+
+    it("a signature by another key, for another ride or for another amount reverts", async function () {
+      const { ride } = await inProgress();
+      const forged = await signVoucher(ride.address, 1n, 14_000_000n, { account: otherAccount });
+      const otherRide = await signVoucher(ride.address, 2n, 14_000_000n);
+      const otherAmount = await signVoucher(ride.address, 1n, 13_000_000n);
+
+      for (const signature of [forged, otherRide, otherAmount]) {
+        await viem.assertions.revertWithCustomError(
+          ride.write.settle([1n, 14_000_000n, signature], { account: driver.account }),
+          ride,
+          "BadVoucher",
+        );
+      }
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.settle([1n, FARE + 1n, forged], { account: driver.account }),
+        ride,
+        "AmountAboveFare",
+        [FARE + 1n, FARE],
+      );
+      assert.equal((await ride.read.getRide([1n])).status, IN_PROGRESS);
+    });
+
+    it("an empty or short signature reverts BadVoucher", async function () {
+      const { ride } = await inProgress();
+
+      for (const signature of ["0x", "0x1234"] as const) {
+        await viem.assertions.revertWithCustomError(
+          ride.write.settle([1n, FARE, signature], { account: driver.account }),
+          ride,
+          "BadVoucher",
+        );
+      }
+      assert.equal((await ride.read.getRide([1n])).status, IN_PROGRESS);
+    });
+
+    it("burn is capped at one unit when the voucher leaves one unit unpaid", async function () {
+      const { usdc, ride } = await inProgressWithoutWait();
+      const amount = FARE - 1n;
+      const signature = await signVoucher(ride.address, 1n, amount);
+
+      await ride.write.settle([1n, amount, signature], { account: driver.account });
+
+      const burn = await ride.read.BURN();
+      assert.equal(await ride.read.owed([burn]), 1n);
+      assert.equal(await ride.read.owed([driver.account.address]), 20_999_999n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 1_999_999n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 7_000_001n);
+      assert.equal(await usdc.read.balanceOf([ride.address]), FARE + MAX_WAIT + BOND);
+    });
+
+    it("an explicitly signed zero voucher charges waiting and burns one tranche", async function () {
+      const { usdc, ride } = await inProgress();
+      const signature = await signVoucher(ride.address, 1n, 0n);
+
+      await viem.assertions.emitWithArgs(
+        ride.write.settle([1n, 0n, signature], { account: driver.account }),
+        ride,
+        "RideCompleted",
+        [1n, 5_100_000n, 0n, 23_900_000n],
+      );
+
+      const burn = await ride.read.BURN();
+      assert.equal((await ride.read.getRide([1n])).status, COMPLETED);
+      assert.equal(await ride.read.owed([driver.account.address]), 5_100_000n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 0n);
+      assert.equal(await ride.read.owed([burn]), 1_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 23_900_000n);
+      assert.equal(await usdc.read.balanceOf([ride.address]), FARE + MAX_WAIT + BOND);
+    });
+
+    it("only the driver can settle, and only once", async function () {
+      const { ride } = await inProgress();
+      const signature = await signVoucher(ride.address, 1n, FARE);
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.settle([1n, FARE, signature], { account: passenger.account }),
+        ride,
+        "NotDriver",
+        [getAddress(passenger.account.address)],
+      );
+
+      await ride.write.settle([1n, FARE, signature], { account: driver.account });
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.settle([1n, FARE, signature], { account: driver.account }),
+        ride,
+        "WrongStatus",
+        [IN_PROGRESS, COMPLETED],
+      );
+    });
+
+    it("rounds the full fare fee before prorating and conserves every unit", async function () {
+      const { usdc, ride } = await deployFunded();
+      const fare = 20_000_005n;
+      const maxWait = 0n;
+      const amount = 1_000_000n;
+      await ride.write.requestRide([fare, NET, maxWait, COMMIT, ZONE, DISTANCE, VOUCHER_KEY], {
+        account: passenger.account,
+      });
+      await accept(ride);
+      await ride.write.markArrived([1n], { account: driver.account });
+      await ride.write.startRide([1n, PICKUP_SECRET], { account: driver.account });
+      const signature = await signVoucher(ride.address, 1n, amount);
+
+      await ride.write.settle([1n, amount, signature], { account: driver.account });
+
+      const burn = await ride.read.BURN();
+      assert.equal(await ride.read.owed([driver.account.address]), 3_899_999n);
+      assert.equal(await ride.read.owed([treasury.account.address]), 99_999n);
+      assert.equal(await ride.read.owed([burn]), 1_000_000n);
+      assert.equal(await ride.read.owed([passenger.account.address]), 18_000_007n);
+      const credited =
+        (await ride.read.owed([driver.account.address])) +
+        (await ride.read.owed([treasury.account.address])) +
+        (await ride.read.owed([burn])) +
+        (await ride.read.owed([passenger.account.address]));
+      assert.equal(credited, fare + BOND);
+      assert.equal(credited, await usdc.read.balanceOf([ride.address]));
+    });
   });
 
   describe("withdraw after settlement", function () {

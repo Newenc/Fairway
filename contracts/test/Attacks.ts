@@ -2,11 +2,14 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { network } from "hardhat";
 import { encodeErrorResult, getAddress, keccak256, stringToHex } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
 
 // Attacker tests asked by the course: each one plays someone trying to take money or a ride they have no right to.
 describe("Attacks", async function () {
   const { viem } = await network.create();
   const [, passenger, driver, , treasury, stranger] = await viem.getWalletClients();
+  const publicClient = await viem.getPublicClient();
+  const CHAIN_ID = await publicClient.getChainId();
 
   const FARE = 20_000_000n;
   const NET = 18_000_000n;
@@ -15,7 +18,13 @@ describe("Attacks", async function () {
   const ZONE = stringToHex("u09tv", { size: 5 });
   const SECRET_1 = stringToHex("secret of ride 1", { size: 32 });
   const SECRET_2 = stringToHex("secret of ride 2", { size: 32 });
-  const VOUCHER_KEY = getAddress("0x00000000000000000000000000000000000fa120");
+  const voucherAccount = privateKeyToAccount(
+    "0x1111111111111111111111111111111111111111111111111111111111111111",
+  );
+  const otherAccount = privateKeyToAccount(
+    "0x2222222222222222222222222222222222222222222222222222222222222222",
+  );
+  const VOUCHER_KEY = voucherAccount.address;
 
   const config = {
     treasury: treasury.account.address,
@@ -120,8 +129,119 @@ describe("Attacks", async function () {
   });
 
   describe("vouchers", function () {
-    it.todo("a forged voucher does not settle a ride (needs settle, #23)");
-    it.todo("a voucher signed for one ride does not settle another (needs settle, #23)");
-    it.todo("a ride cannot be settled twice (needs settle, #23)");
+    const VOUCHER_TYPES = {
+      Voucher: [
+        { name: "rideId", type: "uint256" },
+        { name: "amount", type: "uint256" },
+      ],
+    } as const;
+
+    function signVoucher(
+      rideAddress: `0x${string}`,
+      rideId: bigint,
+      amount: bigint,
+      options: {
+        account?: typeof voucherAccount;
+        chainId?: number;
+        verifyingContract?: `0x${string}`;
+      } = {},
+    ) {
+      return (options.account ?? voucherAccount).signTypedData({
+        domain: {
+          name: "Fairway",
+          version: "1",
+          chainId: options.chainId ?? CHAIN_ID,
+          verifyingContract: options.verifyingContract ?? rideAddress,
+        },
+        types: VOUCHER_TYPES,
+        primaryType: "Voucher",
+        message: { rideId, amount },
+      });
+    }
+
+    async function startedRide(ride: Awaited<ReturnType<typeof viem.deployContract>>, id = 1n) {
+      await ride.write.requestRide([FARE, NET, MAX_WAIT, keccak256(SECRET_1), ZONE, 8_000, VOUCHER_KEY], {
+        account: passenger.account,
+      });
+      await ride.write.acceptRide([id, 10 * 60], { account: driver.account });
+      await ride.write.markArrived([id], { account: driver.account });
+      await ride.write.startRide([id, SECRET_1], { account: driver.account });
+    }
+
+    async function deployedStartedRide() {
+      const usdc = await viem.deployContract("MockUSDC");
+      const ride = await viem.deployContract("Ride", [usdc.address, config]);
+      for (const wallet of [passenger, driver]) {
+        await usdc.write.mint([wallet.account.address, 100_000_000n]);
+        await usdc.write.approve([ride.address, 100_000_000n], { account: wallet.account });
+      }
+      await startedRide(ride);
+      return { usdc, ride };
+    }
+
+    it("a forged voucher does not settle a ride", async function () {
+      const { ride } = await deployedStartedRide();
+      const signature = await signVoucher(ride.address, 1n, FARE, { account: otherAccount });
+
+      await viem.assertions.revertWithCustomError(
+        ride.write.settle([1n, FARE, signature], { account: driver.account }),
+        ride,
+        "BadVoucher",
+      );
+      assert.equal((await ride.read.getRide([1n])).status, 4);
+    });
+
+    it("a voucher cannot be replayed on another ride or for another amount", async function () {
+      const { ride } = await deployedStartedRide();
+      const anotherRide = await signVoucher(ride.address, 2n, FARE);
+      const anotherAmount = await signVoucher(ride.address, 1n, 19_000_000n);
+
+      for (const signature of [anotherRide, anotherAmount]) {
+        await viem.assertions.revertWithCustomError(
+          ride.write.settle([1n, FARE, signature], { account: driver.account }),
+          ride,
+          "BadVoucher",
+        );
+      }
+    });
+
+    it("a voucher cannot be replayed on another contract", async function () {
+      const { usdc, ride } = await deployedStartedRide();
+      const otherRide = await viem.deployContract("Ride", [usdc.address, config]);
+      await usdc.write.approve([otherRide.address, 100_000_000n], { account: passenger.account });
+      await usdc.write.approve([otherRide.address, 100_000_000n], { account: driver.account });
+      await startedRide(otherRide);
+      const signature = await signVoucher(ride.address, 1n, FARE);
+
+      await viem.assertions.revertWithCustomError(
+        otherRide.write.settle([1n, FARE, signature], { account: driver.account }),
+        otherRide,
+        "BadVoucher",
+      );
+    });
+
+    it("a voucher cannot be replayed on another chain", async function () {
+      const { ride } = await deployedStartedRide();
+      const signature = await signVoucher(ride.address, 1n, FARE, { chainId: CHAIN_ID + 1 });
+
+      await viem.assertions.revertWithCustomError(
+        ride.write.settle([1n, FARE, signature], { account: driver.account }),
+        ride,
+        "BadVoucher",
+      );
+    });
+
+    it("a ride cannot be settled twice", async function () {
+      const { ride } = await deployedStartedRide();
+      const signature = await signVoucher(ride.address, 1n, FARE);
+      await ride.write.settle([1n, FARE, signature], { account: driver.account });
+
+      await viem.assertions.revertWithCustomErrorWithArgs(
+        ride.write.settle([1n, FARE, signature], { account: driver.account }),
+        ride,
+        "WrongStatus",
+        [4, 6],
+      );
+    });
   });
 });

@@ -3,13 +3,16 @@ pragma solidity ^0.8.28;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /// @title Fairway ride escrow
 /// @notice Holds each ride's fare until the ride is settled, confirmed or timed out. No arbiter:
 ///         the passenger's app signs vouchers during the ride and the driver settles with the last one.
 /// @dev See docs/contract-spec.md for the expected behaviour of every function.
-contract Ride is ReentrancyGuard {
+contract Ride is ReentrancyGuard, EIP712 {
     using SafeERC20 for IERC20;
 
     enum Status {
@@ -25,8 +28,7 @@ contract Ride is ReentrancyGuard {
 
     enum ClaimKind {
         None,
-        NoShow,
-        Completed
+        NoShow
     }
 
     /// @dev Set once in the constructor; there is no setter.
@@ -60,7 +62,6 @@ contract Ride is ReentrancyGuard {
         uint256 maxWaitFee;
         uint256 waitFee;
         bytes32 pickupCommit;
-        bytes32 traceRoot;
         address voucherKey;
         uint64 requestedAt;
         uint32 distance;
@@ -71,6 +72,7 @@ contract Ride is ReentrancyGuard {
     }
 
     uint16 public constant MAX_FEE_BPS = 1_500;
+    bytes32 public constant VOUCHER_TYPEHASH = keccak256("Voucher(uint256 rideId,uint256 amount)");
     /// @dev Nobody holds this key: what is credited to it stays in the contract forever.
     address public constant BURN = 0x000000000000000000000000000000000000dEaD;
 
@@ -98,7 +100,7 @@ contract Ride is ReentrancyGuard {
     event RideStarted(uint256 indexed rideId, uint64 startedAt);
     event RideCompleted(uint256 indexed rideId, uint256 toDriver, uint256 fee, uint256 refund);
     event RideCancelled(uint256 indexed rideId, address indexed by, uint256 toDriver, uint256 refund);
-    event Claimed(uint256 indexed rideId, ClaimKind kind, bytes32 traceRoot);
+    event Claimed(uint256 indexed rideId, ClaimKind kind);
     event Withdrawn(address indexed account, uint256 amount);
 
     error ZeroAddress();
@@ -115,10 +117,12 @@ contract Ride is ReentrancyGuard {
     error EtaTooLong(uint32 eta, uint32 maximum);
     error PassengerCannotAccept();
     error BadPickupSecret();
+    error AmountAboveFare(uint256 amount, uint256 fare);
+    error BadVoucher();
     error NothingOwed();
     error NotImplemented();
 
-    constructor(IERC20 token_, Config memory config_) {
+    constructor(IERC20 token_, Config memory config_) EIP712("Fairway", "1") {
         if (address(token_) == address(0) || config_.treasury == address(0)) revert ZeroAddress();
         if (config_.feeBps > MAX_FEE_BPS) revert FeeTooHigh(config_.feeBps);
         if (config_.trancheBps == 0 || config_.trancheBps > 10_000) revert BadTranche(config_.trancheBps);
@@ -184,7 +188,7 @@ contract Ride is ReentrancyGuard {
         RideData storage r = _rides[rideId];
         _requireStatus(r, Status.InProgress);
         if (msg.sender != r.passenger) revert NotPassenger(msg.sender);
-        _payCompleted(rideId, r);
+        _settle(rideId, r, r.fare, Status.Completed);
     }
 
     // Driver
@@ -239,6 +243,21 @@ contract Ride is ReentrancyGuard {
         emit RideStarted(rideId, r.startedAt);
     }
 
+    /// @notice Settle with the last cumulative voucher signed by the ride's voucher key.
+    function settle(uint256 rideId, uint256 amount, bytes calldata signature) external {
+        RideData storage r = _rides[rideId];
+        _requireStatus(r, Status.InProgress);
+        if (msg.sender != r.driver) revert NotDriver(msg.sender);
+        if (amount > r.fare) revert AmountAboveFare(amount, r.fare);
+
+        bytes32 structHash = keccak256(abi.encode(VOUCHER_TYPEHASH, rideId, amount));
+        (address signer, ECDSA.RecoverError error,) =
+            ECDSA.tryRecoverCalldata(_hashTypedDataV4(structHash), signature);
+        if (error != ECDSA.RecoverError.NoError || signer != r.voucherKey) revert BadVoucher();
+
+        _settle(rideId, r, amount, Status.Completed);
+    }
+
     /// @notice The passenger never came: after noShowWait the driver claims the cancel fee.
     /// Nothing moves yet: the passenger can contest within challengeWindow, otherwise
     /// finalize pays it (_payNoShow). No waiting fee on top.
@@ -252,21 +271,7 @@ contract Ride is ReentrancyGuard {
         r.status = Status.Claimed;
         r.claim = ClaimKind.NoShow;
         r.claimedAt = uint64(block.timestamp);
-        emit Claimed(rideId, ClaimKind.NoShow, bytes32(0));
-    }
-
-    /// @notice Interim ending, replaced by settle (#23): the driver claims and anyone finalizes after challengeWindow.
-    /// @param traceRoot Unused, goes away with this function.
-    function claimCompleted(uint256 rideId, bytes32 traceRoot) external {
-        RideData storage r = _rides[rideId];
-        _requireStatus(r, Status.InProgress);
-        if (msg.sender != r.driver) revert NotDriver(msg.sender);
-
-        r.status = Status.Claimed;
-        r.claim = ClaimKind.Completed;
-        r.claimedAt = uint64(block.timestamp);
-        r.traceRoot = traceRoot;
-        emit Claimed(rideId, ClaimKind.Completed, traceRoot);
+        emit Claimed(rideId, ClaimKind.NoShow);
     }
 
     // Anyone, once a deadline has passed
@@ -293,7 +298,7 @@ contract Ride is ReentrancyGuard {
         emit RideCancelled(rideId, msg.sender, 0, refund);
     }
 
-    /// @notice The driver never ended the ride: after maxRideDuration the passenger is refunded and the driver gets the bond back.
+    /// @notice The driver never ended the ride: settle zero, charge the waiting fee and burn one tranche.
     function abandon(uint256 rideId) external {
         RideData storage r = _rides[rideId];
         _requireStatus(r, Status.InProgress);
@@ -301,11 +306,7 @@ contract Ride is ReentrancyGuard {
         uint64 availableAt = r.startedAt + c.maxRideDuration;
         if (block.timestamp < availableAt) revert TooEarly(availableAt);
 
-        uint256 refund = r.fare + r.maxWaitFee;
-        r.status = Status.Cancelled;
-        owed[r.passenger] += refund;
-        owed[r.driver] += c.driverBond;
-        emit RideCancelled(rideId, msg.sender, c.driverBond, refund);
+        _settle(rideId, r, 0, Status.Cancelled);
     }
 
     /// @notice The passenger says they were at the pickup. No arbiter can tell who is right, so
@@ -337,8 +338,8 @@ contract Ride is ReentrancyGuard {
         uint64 availableAt = r.claimedAt + _config.challengeWindow;
         if (block.timestamp < availableAt) revert TooEarly(availableAt);
 
-        if (r.claim == ClaimKind.Completed) _payCompleted(rideId, r);
-        else _payNoShow(rideId, r);
+        if (r.claim != ClaimKind.NoShow) revert WrongClaim(ClaimKind.NoShow, r.claim);
+        _payNoShow(rideId, r);
     }
 
     // Internal
@@ -379,16 +380,25 @@ contract Ride is ReentrancyGuard {
         emit RideCancelled(rideId, msg.sender, 0, refund);
     }
 
-    /// @dev Driver: net + wait fee + bond. Treasury: fee. Passenger: the rest of fare + maxWaitFee.
-    function _payCompleted(uint256 rideId, RideData storage r) private {
+    /// @dev Shared by settle, confirmDropoff and abandon. Only integer shares of the fare move;
+    /// rounding dust stays with the passenger, so every credit is conserved.
+    function _settle(uint256 rideId, RideData storage r, uint256 amount, Status finalStatus) private {
         uint256 fee = _fee(r.fare);
-        uint256 toDriver = r.driverNet + r.waitFee + _config.driverBond;
-        uint256 refund = r.fare + r.maxWaitFee - r.driverNet - r.waitFee - fee;
-        r.status = Status.Completed;
+        uint256 driverFare = _share(r.driverNet, amount, r.fare);
+        uint256 feeShare = _share(fee, amount, r.fare);
+        uint256 burned = amount < r.fare
+            ? Math.min(Math.mulDiv(r.fare, _config.trancheBps, 10_000), r.fare - amount)
+            : 0;
+        uint256 toDriver = driverFare + r.waitFee + _config.driverBond;
+        uint256 refund = r.fare + r.maxWaitFee - driverFare - r.waitFee - feeShare - burned;
+
+        r.status = finalStatus;
         owed[r.driver] += toDriver;
-        owed[_config.treasury] += fee;
+        owed[_config.treasury] += feeShare;
+        owed[BURN] += burned;
         owed[r.passenger] += refund;
-        emit RideCompleted(rideId, toDriver, fee, refund);
+        if (finalStatus == Status.Completed) emit RideCompleted(rideId, toDriver, feeShare, refund);
+        else emit RideCancelled(rideId, msg.sender, toDriver, refund);
     }
 
     /// @dev Driver: cancelFee (capped at what is locked) + bond. Passenger: the rest.
@@ -409,6 +419,10 @@ contract Ride is ReentrancyGuard {
 
     function _fee(uint256 fare) private view returns (uint256) {
         return (fare * _config.feeBps) / 10_000;
+    }
+
+    function _share(uint256 value, uint256 amount, uint256 fare) private pure returns (uint256) {
+        return fare == 0 ? 0 : Math.mulDiv(value, amount, fare);
     }
 
     // Payouts

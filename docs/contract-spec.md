@@ -26,7 +26,7 @@ Demo values live in `contracts/ignition/parameters/base-sepolia.json`.
 
 ## Pickup proof
 
-At request time the passenger's app draws a random 32-byte `pickupSecret` and stores `pickupCommit = keccak256(abi.encode(pickupSecret))` on chain. At pickup the passenger shows the secret as a QR code; the driver's app scans it and calls `startRide(rideId, pickupSecret)`. Only someone who met the passenger can know it.
+At request time the passenger's app draws a random 32-byte `pickupSecret` and stores `pickupCommit = keccak256(abi.encode(pickupSecret))` on chain. At pickup the passenger shows the secret as a QR code; the driver's app scans it and calls `startRide(rideId, pickupSecret)`. The secret demonstrates access to the passenger’s code, not physical presence; it must not be sent through a public channel. Only the assigned driver can start the ride.
 
 A 4-digit PIN is not enough: anyone can brute-force 10,000 hashes from the public commit.
 
@@ -47,7 +47,7 @@ No arbiter. The passenger pays the ride in tranches while it happens, with signe
 
 ### Settlement
 
-`settle(rideId, amount, signature)` checks that `voucherKey` signed `(rideId, amount)`, then credits:
+`settle(rideId, amount, signature)` is callable only by the assigned driver while `InProgress`. Its EIP-712 domain is `name="Fairway"`, `version="1"`, the current chain ID and this contract address. It checks that `voucherKey` signed `(rideId, amount)`, then credits:
 
 | Who | Gets | Example: 14 of 20 USDC signed, no waiting fee |
 |---|---|---|
@@ -55,6 +55,8 @@ No arbiter. The passenger pays the ride in tranches while it happens, with signe
 | treasury | `fee x amount / fare` | 1.40 |
 | burned | one tranche (`fare x trancheBps / 10000`, at most `fare - amount`) if `amount < fare` | 1.00 |
 | passenger | the rest of what they locked | 5.00 + 7 |
+
+Integer division rounds down independently for the driver share and fee; the passenger receives the remainder, preserving every token unit. `abandon` applies the zero-amount split after the deadline: accrued waiting fees remain payable, the driver recovers the bond, one tranche is burned and the passenger recovers the rest.
 
 The burned tranche removes the passenger's reason to stop signing just before the end: with 19 of 20 signed they still pay 20. The cost is that an honest passenger loses one tranche if the driver really quits midway; the driver gains nothing from it.
 
@@ -64,7 +66,7 @@ Burned USDC is credited to `owed[BURN]` (`0x000000000000000000000000000000000000
 
 Example: fare 20 USDC, `maxWaitFee` 7 USDC, so the passenger locks 27 USDC. Fee 10%, so `driverNet` = 18 USDC.
 
-Not implemented yet: `settle` and the burned tranche (#23). Until `settle` lands, `claimCompleted` then `finalize` remains in the code as an interim ending; #23 removes it.
+Completion uses `settle` or `confirmDropoff`. `finalize` only executes a no-show claim; there is no completion claim or GPS trace root.
 
 | From | Function | Caller | Condition | Money | To |
 |---|---|---|---|---|---|

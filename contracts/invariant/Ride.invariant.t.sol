@@ -69,6 +69,11 @@ contract RideInvariantTest is Test {
         assertEq(usdc.balanceOf(ride.BURN()), 0);
     }
 
+    /// Burned amounts are still an internal debt, so they stay available to the balance invariant.
+    function invariant_burnDebtStaysReserved() public view {
+        assertLe(ride.owed(ride.BURN()), usdc.balanceOf(address(ride)));
+    }
+
     /// Every ride stays within the bounds its passenger agreed to.
     function invariant_rideBounds() public view {
         uint16 feeBps = ride.getConfig().feeBps;
