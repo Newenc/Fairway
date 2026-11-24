@@ -23,7 +23,7 @@ The contract, driver interface and secure relay implementation are merged:
   12 Deno tests, PostgreSQL RLS checks and a local JSON-RPC smoke run. Builds and
   type checks pass. Both merged PRs passed GitHub CI.
 - Deployed: the contract is live and verified on Base Sepolia and the frontend is
-  served over HTTPS at https://newenc.github.io/Fairway/ (see Deployment evidence).
+  served over HTTPS at https://fairwayride.app/ (see Deployment evidence).
   The Supabase relay project is not provisioned yet.
 - No hosted two-phone or clean-profile rehearsal has been completed. See
   [DEMO.md](DEMO.md) for the exact run and the evidence still required.
@@ -120,7 +120,7 @@ Values still pending must be filled before a rehearsal.
 | Base Sepolia Ride | [0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6](https://sepolia.basescan.org/address/0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6#code) (verified) |
 | Base Sepolia USDC | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
 | Ride deployment block | 63123792 |
-| Hosted HTTPS app | https://newenc.github.io/Fairway/ |
+| Hosted HTTPS app | https://fairwayride.app/ |
 | Secure relay project | pending |
 | Passenger account | pending |
 | Driver account | pending |

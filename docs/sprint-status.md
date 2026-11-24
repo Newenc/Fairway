@@ -44,7 +44,7 @@ passenger delivery needed by #26/#28. Their hosted-device checks remain separate
    A project may exist under another account. Sign in, select the intended project
    or create one if needed, then follow [relay/README.md](../relay/README.md).
    Keep service-role credentials server-side.
-3. **HTTPS.** Done on 2026-11-24: GitHub Pages serves https://newenc.github.io/Fairway/ from `main`,
+3. **HTTPS.** Done on 2026-11-24: GitHub Pages serves https://fairwayride.app/ from `main`,
    see [frontend/DEPLOYMENT.md](../frontend/DEPLOYMENT.md).
 4. **Rehearse.** Fund two distinct test wallets, record the actual deployment card,
    and run [DEMO.md](../DEMO.md) twice from clean profiles on two phones. Record
