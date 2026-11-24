@@ -63,7 +63,7 @@ observed. Rows that still describe an observation are pending.
 | Ride address | [0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6](https://sepolia.basescan.org/address/0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6#code) |
 | USDC address | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
 | Ride deployment block | 63123792 |
-| HTTPS app | https://newenc.github.io/Fairway/ |
+| HTTPS app | https://fairwayride.app/ |
 | Secure relay URL | Project configured with the final anon key and access rules |
 | Passenger P | Dedicated wallet address on the passenger phone |
 | Driver D | Different dedicated wallet address on the driver phone |
