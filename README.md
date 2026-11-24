@@ -22,9 +22,9 @@ The contract, driver interface and secure relay implementation are merged:
 - Verification: 80 contract tests, 4 Foundry invariants, 28 frontend tests,
   12 Deno tests, PostgreSQL RLS checks and a local JSON-RPC smoke run. Builds and
   type checks pass. Both merged PRs passed GitHub CI.
-- Public deployment remains pending: the old Base Sepolia address is incompatible,
-  no authenticated Supabase project is available, and Pages needs repository-admin
-  setup. The code and deployment instructions are prepared.
+- Deployed: the contract is live and verified on Base Sepolia and the frontend is
+  served over HTTPS at https://newenc.github.io/Fairway/ (see Deployment evidence).
+  The Supabase relay project is not provisioned yet.
 - No hosted two-phone or clean-profile rehearsal has been completed. See
   [DEMO.md](DEMO.md) for the exact run and the evidence still required.
 
@@ -98,61 +98,29 @@ frontend/.env.local, run npm run abi in frontend, and start the app:
 The local deployment uses MockUSDC and funds Hardhat accounts 0-2. The exact
 phone fallback, including its limitations, is in [DEMO.md](DEMO.md).
 
-## Base Sepolia redeployment gate
+## Base Sepolia deployment
 
-The final demo requires a fresh deployment of the post-#23 contract. Do not use
-an existing address merely because a frontend page loads.
+Deployed on 2026-11-24 with `npm run deploy:base-sepolia` in `contracts/`
+(production build profile, Ignition id `fairway-vouchers-84532`). Secrets live in
+the Hardhat keystore, never in the repository. The record is in
+`contracts/ignition/deployments/fairway-vouchers-84532/`; the older `chain-84532`
+journal belongs to the legacy contract.
 
-Secrets belong in the Hardhat keystore or the process environment; never commit
-them. The necessary secrets are currently absent from this environment:
-BASE_SEPOLIA_RPC_URL, a funded Base Sepolia deployer key and ETHERSCAN_API_KEY.
-The non-secret command npx hardhat keystore list reports "No production keystore
-found"; no secret was read.
-
-After the contract is final:
-
-    cd contracts
-    npm run build
-    npm test
-    npx hardhat keystore set BASE_SEPOLIA_RPC_URL
-    npx hardhat keystore set BASE_SEPOLIA_PRIVATE_KEY
-    npx hardhat keystore set ETHERSCAN_API_KEY
-    npm run deploy:base-sepolia
-
-The deploy script uses --build-profile production and the fresh
-Ignition deployment id fairway-vouchers-84532. The old chain-84532 journal
-targets the legacy contract and must be preserved. Read the new address from
-contracts/ignition/deployments/fairway-vouchers-84532/deployed_addresses.json,
-not from the chain-84532 directory.
-
-Then regenerate the frontend ABI, put the new Ride address and deployment block
-in the frontend environment, and rebuild the hosted HTTPS app. The deployment
-must expose settle, must not expose claimCompleted, and must return no traceRoot
-field.
-
-The hosted Pages path is documented in
-[frontend/DEPLOYMENT.md](frontend/DEPLOYMENT.md). Its repository variables and
-Pages environment are currently empty, and the repository reports no Pages site.
-An owner/administrator must configure
-[Actions variables](https://github.com/Newenc/Fairway/settings/variables/actions),
-enable [GitHub Pages](https://github.com/Newenc/Fairway/settings/pages), and
-create or verify the
-[github-pages environment](https://github.com/Newenc/Fairway/settings/environments).
-The available session can inspect the configuration and has push access, but
-does not have admin or maintain permission.
+A contract change needs a new deployment, then the new address and block in the
+repository variables `VITE_RIDE_ADDRESS` and `VITE_RIDE_DEPLOY_BLOCK`. The site is
+published by GitHub Pages, see [frontend/DEPLOYMENT.md](frontend/DEPLOYMENT.md).
 
 ## Deployment evidence
 
-The following values are intentionally blank until observed. They must be
-filled after the final deployment and before a rehearsal.
+Values still pending must be filled before a rehearsal.
 
 | Item | Final value |
 | --- | --- |
 | Frozen commit | pending |
-| Base Sepolia Ride | pending final redeploy and verification |
+| Base Sepolia Ride | [0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6](https://sepolia.basescan.org/address/0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6#code) (verified) |
 | Base Sepolia USDC | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
-| Ride deployment block | pending |
-| Hosted HTTPS app | pending |
+| Ride deployment block | 63123792 |
+| Hosted HTTPS app | https://newenc.github.io/Fairway/ |
 | Secure relay project | pending |
 | Passenger account | pending |
 | Driver account | pending |
@@ -162,9 +130,8 @@ filled after the final deployment and before a rehearsal.
 Base Sepolia Ride
 0x4e9a3a44236eD8Fe5A641572977471a348EcC57a (verified, block 55408466) and the
 USDC address above belong to an older contract generation. That address still
-has the arbiter-era interface and the interim completion path. It needs a
-redeploy; put no new funds through it and do not present it as proof of the
-EIP-712 settlement design.
+has the arbiter-era interface and the interim completion path. Put no new
+funds through it and do not present it as proof of the EIP-712 settlement design.
 
 ## Docs
 

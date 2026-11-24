@@ -37,30 +37,20 @@ passenger delivery needed by #26/#28. Their hosted-device checks remain separate
 
 ## Deployment prerequisites, in order
 
-1. **Fresh Base Sepolia deployment.** No deployer key or verification API key is
-   configured in the environment. `npx hardhat keystore list` reports no production
-   keystore. Configure a funded testnet deployer securely, then run
-   `npm run deploy:base-sepolia` in `contracts/`. This uses the production profile
-   and fresh Ignition id `fairway-vouchers-84532`; preserve the legacy journal.
-   Read the new address from
-   `contracts/ignition/deployments/fairway-vouchers-84532/deployed_addresses.json`
-   and the deployment block from the creation receipt. The old address
-   `0x4e9a3a44236eD8Fe5A641572977471a348EcC57a` is incompatible.
+1. **Fresh Base Sepolia deployment.** Done on 2026-11-24: `0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6`, block 63123792,
+   verified. The old address `0x4e9a3a44236eD8Fe5A641572977471a348EcC57a` is incompatible.
 2. **Hosted relay.** The current Supabase browser session is signed out; local
    frontend URL/anon-key fields are empty and no management credential is available.
    A project may exist under another account. Sign in, select the intended project
    or create one if needed, then follow [relay/README.md](../relay/README.md).
    Keep service-role credentials server-side.
-3. **HTTPS.** GitHub reports no Pages site, repository variables or deployment
-   environment. The current account has push access but no admin/maintain access.
-   A repository administrator must enable Pages and configure the public build
-   values in [frontend/DEPLOYMENT.md](../frontend/DEPLOYMENT.md). The prepared
-   workflow deploys on frontend changes merged to main, after those values exist.
+3. **HTTPS.** Done on 2026-11-24: GitHub Pages serves https://newenc.github.io/Fairway/ from `main`,
+   see [frontend/DEPLOYMENT.md](../frontend/DEPLOYMENT.md).
 4. **Rehearse.** Fund two distinct test wallets, record the actual deployment card,
    and run [DEMO.md](../DEMO.md) twice from clean profiles on two phones. Record
    receipts, the HTTPS URL and observed results before closing #6.
 
-These external steps have not been performed. Local tests do not replace a public
+Steps 2 and 4 have not been performed. Local tests do not replace a public
 transaction, hosted relay check, HTTPS deployment or phone rehearsal. The local
 fallback uses `VITE_LOCAL_RPC_URL` with the laptop's LAN IP for phone reads;
 plain HTTP still requires the simulator and pasted pickup code.

@@ -1,9 +1,8 @@
 # Fairway two-phone demo
 
-This runbook is prepared for the final defence. It does not claim that a public
-deployment, HTTPS rehearsal, clean-profile rehearsal or two-phone run has
-happened. Replace every pending value in the deployment card only after
-observing it. Keep failed or unavailable checks unchecked.
+This runbook is prepared for the final defence. The contract is deployed and the
+app is hosted over HTTPS, but no HTTPS rehearsal, clean-profile rehearsal or
+two-phone run has happened. Keep failed or unavailable checks unchecked.
 
 ## Executed evidence and rehearsal boundary
 
@@ -39,8 +38,6 @@ not as a public-testnet or phone rehearsal:
 
 ### Still unexecuted
 
-- No final contract has been deployed or verified on Base Sepolia.
-- No GitHub Pages site, custom host or final HTTPS URL is live.
 - No Supabase relay project is configured or discoverable from the current
   signed-out browser session. A project may exist under another account.
 - No two-phone happy, partial, rejected or timeout run has been rehearsed.
@@ -50,19 +47,23 @@ The existing Base Sepolia address 0x4e9a3a44236eD8Fe5A641572977471a348EcC57a is
 old contract evidence. It has an incompatible arbiter-era voucher interface.
 Do not use it for any run below.
 
+### Executed on 2026-11-24
+
+- Final contract deployed and verified on Base Sepolia (address below).
+- Frontend published by GitHub Pages over HTTPS (URL below), built against that address.
+
 ## Deployment card
 
 Do not start the clock or call an explorer link until every row has been
-observed. Addresses and accounts are recorded in full in a private checklist;
-this file contains no invented address.
+observed. Rows that still describe an observation are pending.
 
 | Value | Required observation |
 | --- | --- |
 | Final commit | Same commit on both phones and the deployed contract source |
-| Ride address | Base Sepolia address after final verification |
+| Ride address | [0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6](https://sepolia.basescan.org/address/0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6#code) |
 | USDC address | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
-| Ride deployment block | Creation-transaction receipt block, checked on Basescan |
-| HTTPS app | Successful Pages or other HTTPS deployment |
+| Ride deployment block | 63123792 |
+| HTTPS app | https://newenc.github.io/Fairway/ |
 | Secure relay URL | Project configured with the final anon key and access rules |
 | Passenger P | Dedicated wallet address on the passenger phone |
 | Driver D | Different dedicated wallet address on the driver phone |
