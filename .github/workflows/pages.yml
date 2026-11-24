@@ -1,0 +1,57 @@
+name: Frontend HTTPS
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # An administrator must enable Pages (GitHub Actions source) and set the
+    # verified deployment values first. Do not publish an incompatible address.
+    if: ${{ vars.VITE_RIDE_ADDRESS != '' && vars.VITE_RIDE_DEPLOY_BLOCK != '' && vars.VITE_TOKEN_ADDRESS != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build -- --base ./
+        env:
+          VITE_CHAIN_ID: "84532"
+          VITE_RIDE_ADDRESS: ${{ vars.VITE_RIDE_ADDRESS }}
+          VITE_TOKEN_ADDRESS: ${{ vars.VITE_TOKEN_ADDRESS }}
+          VITE_RIDE_DEPLOY_BLOCK: ${{ vars.VITE_RIDE_DEPLOY_BLOCK }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish HTTPS frontend
+        id: deployment
+        uses: actions/deploy-pages@v4
