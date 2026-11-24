@@ -18,9 +18,8 @@ The build fixes `VITE_CHAIN_ID=84532` and uses relative assets, including when
 GitHub serves the site below a repository path. No private key, service-role key,
 or authenticated RPC URL belongs in these variables or the frontend bundle.
 
-After enabling Pages, run **Actions → Frontend HTTPS → Run workflow**. Record the
-actual successful deployment URL in `README.md` and `DEMO.md`. Do not claim a URL
-is live before that run succeeds. A failed Supabase service does not block the
+Pages is enabled and the site is live at https://newenc.github.io/Fairway/.
+To republish by hand, run **Actions → Frontend HTTPS → Run workflow**. A failed Supabase service does not block the
 on-chain ride lifecycle; its private channels will remain unavailable.
 
 Validate on two real phones: MetaMask in-app wallet connection, HTTPS geolocation,
