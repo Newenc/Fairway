@@ -2,12 +2,19 @@
 pragma solidity ^0.8.28;
 
 import {Test} from "forge-std/Test.sol";
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {Ride} from "../contracts/Ride.sol";
 import {MockUSDC} from "../contracts/test/MockUSDC.sol";
 
 /// @notice Drives Ride with random calls from a few actors, on random rides, with random time jumps.
 /// Reverts are expected (wrong status, too early...) and ignored: the invariants check what did go through.
 contract RideHandler is Test {
+    uint256 private constant VOUCHER_PRIVATE_KEY =
+        0x1111111111111111111111111111111111111111111111111111111111111111;
+    bytes32 private constant DOMAIN_TYPEHASH =
+        keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+    bytes32 private constant VOUCHER_TYPEHASH = keccak256("Voucher(uint256 rideId,uint256 amount)");
+
     Ride public immutable ride;
     address[] public actors;
     mapping(uint256 rideId => bytes32) public secretOf;
@@ -52,7 +59,15 @@ contract RideHandler is Test {
 
         vm.prank(_actor(actorSeed));
         uint256 id =
-            ride.requestRide(fare, net, maxWait, keccak256(abi.encode(secret)), bytes5("u09tv"), 8_000, address(0xBEEF));
+            ride.requestRide(
+                fare,
+                net,
+                maxWait,
+                keccak256(abi.encode(secret)),
+                bytes5("u09tv"),
+                8_000,
+                vm.addr(VOUCHER_PRIVATE_KEY)
+            );
         secretOf[id] = secret;
     }
 
@@ -88,11 +103,30 @@ contract RideHandler is Test {
         try ride.startRide(id, wrongSecret ? bytes32("wrong") : secretOf[id]) {} catch {}
     }
 
-    function claimCompleted(uint256 rideSeed, bytes32 traceRoot) external {
+    function settle(uint256 rideSeed, uint256 amountSeed, uint256 actorSeed) external {
         uint256 id = _ride(rideSeed);
         if (id == 0) return;
-        vm.prank(_driver(id));
-        try ride.claimCompleted(id, traceRoot) {} catch {}
+        Ride.RideData memory r = ride.getRide(id);
+        uint256 amount = r.fare == 0 ? 0 : bound(amountSeed, 0, r.fare);
+        bytes32 domainSeparator = keccak256(
+            abi.encode(
+                DOMAIN_TYPEHASH,
+                keccak256(bytes("Fairway")),
+                keccak256(bytes("1")),
+                block.chainid,
+                address(ride)
+            )
+        );
+        bytes32 digest = MessageHashUtils.toTypedDataHash(
+            domainSeparator,
+            keccak256(abi.encode(VOUCHER_TYPEHASH, id, amount))
+        );
+        (uint8 v, bytes32 rs, bytes32 ss) = vm.sign(VOUCHER_PRIVATE_KEY, digest);
+        bytes memory signature = abi.encodePacked(rs, ss, v);
+        address caller = actorSeed % 4 == 0 ? _actor(actorSeed) : r.driver;
+
+        vm.prank(caller);
+        try ride.settle(id, amount, signature) {} catch {}
     }
 
     function expire(uint256 rideSeed, uint256 actorSeed) external {
