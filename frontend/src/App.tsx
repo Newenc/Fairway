@@ -1,3 +1,4 @@
+import { parseAbi } from "viem";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAccount, useConnect, useDisconnect, useReadContract } from "wagmi";
 import { CHAIN } from "./lib/wagmi";
@@ -9,6 +10,8 @@ import { PassengerPanel } from "./PassengerPanel";
 import { HistoryPanel } from "./HistoryPanel";
 import { Button, Row, Rows, Status } from "./ui";
 import { usdc } from "./ui/format";
+
+const DOMAIN_ABI = parseAbi(["function eip712Domain() view returns (bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)"]);
 
 const SPACES = ["passenger", "driver", "history"] as const;
 type Space = (typeof SPACES)[number];
@@ -57,7 +60,7 @@ function ContractInfo() {
       <Row label="Platform fee">{config.data.feeBps / 100}%</Row>
       <Row label="Minimum a driver earns per ride">{usdc(config.data.minDriverNet)}</Row>
       <Row label="Tranche of a fare">{config.data.trancheBps / 100}%</Row>
-      <Row label="Relay for addresses and chat">{supabase ? "Connected" : "Not set up"}</Row>
+      <Row label="Relay for addresses and chat">{supabase ? "Configured; connect a private channel to verify access" : "Not set up"}</Row>
     </Rows>
   );
 }
@@ -67,6 +70,13 @@ function ContractInfo() {
  * deployment would make every read fail, so the panels wait for a compatible one.
  */
 function RideFeature({ children }: { children: ReactNode }) {
+  const domain = useReadContract({
+    address: RIDE_ADDRESS,
+    abi: DOMAIN_ABI,
+    chainId: CHAIN.id,
+    functionName: "eip712Domain",
+    query: { enabled: !!RIDE_ADDRESS, retry: false },
+  });
   const compatibility = useReadContract({
     ...ride,
     functionName: "getRide",
@@ -75,8 +85,8 @@ function RideFeature({ children }: { children: ReactNode }) {
   });
 
   if (!RIDE_ADDRESS) return <Status sub="Set VITE_RIDE_ADDRESS in .env.local.">No contract address</Status>;
-  if (compatibility.isPending) return <p className="hint">Checking the deployed contract...</p>;
-  if (compatibility.error) {
+  if (compatibility.isPending || domain.isPending) return <p className="hint">Checking the deployed contract...</p>;
+  if (compatibility.error || domain.error || domain.data?.[1] !== "Fairway" || domain.data?.[2] !== "1" || domain.data?.[3] !== BigInt(CHAIN.id) || domain.data?.[4].toLowerCase() !== RIDE_ADDRESS.toLowerCase()) {
     return (
       <Status sub="The contract at this address is an older version. Redeploy it and update VITE_RIDE_ADDRESS.">
         Contract out of date

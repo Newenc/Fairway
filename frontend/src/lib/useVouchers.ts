@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Address } from "viem";
-import { supabase } from "./supabase";
+import { sendRelayMessage } from "./relay";
 import { loadVoucherKey } from "./voucherKey";
 import { loadTrip, pointAlong, progressOf, type Point } from "./trip";
-import { amountFor, loadLastVoucher, saveLastVoucher, signVoucher, trancheCount, tranchesOf, type Voucher } from "./voucher";
+import { amountFor, loadLastVoucher, saveLastVoucher, signVoucher, trancheCount, tranchesOf, verifyVoucher, type Voucher } from "./voucher";
 
 /** A simulated position can stand in for the GPS: in development, or with ?simulate in the address. */
 export const CAN_SIMULATE = import.meta.env.DEV || new URLSearchParams(window.location.search).has("simulate");
@@ -27,7 +27,22 @@ interface Options {
 export function useVouchers({ rideAddress, rideId, passenger, fare, voucherKey, trancheBps, active }: Options) {
   const privateKey = useMemo(() => loadVoucherKey(voucherKey), [voucherKey]);
   const trip = useMemo(() => loadTrip(voucherKey), [voucherKey]);
-  const [voucher, setVoucher] = useState<Voucher | undefined>(() => loadLastVoucher(rideAddress, rideId));
+  const [voucher, setVoucher] = useState<Voucher>();
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    let stopped = false;
+    setVoucher(undefined);
+    setRestored(false);
+    const saved = loadLastVoucher(rideAddress, rideId);
+    void (async () => {
+      const valid = saved && saved.amount >= 0n && saved.amount <= fare && await verifyVoucher(saved, rideAddress, voucherKey);
+      if (!stopped) {
+        setVoucher(valid ? saved : undefined);
+        setRestored(true);
+      }
+    })();
+    return () => { stopped = true; };
+  }, [rideAddress, rideId, fare, voucherKey]);
   const [gps, setGps] = useState<Point>();
   const [gpsError, setGpsError] = useState<string>();
   const [simulated, setSimulated] = useState<number>();
@@ -37,7 +52,7 @@ export function useVouchers({ rideAddress, rideId, passenger, fare, voucherKey, 
 
   // The passenger's own GPS, only while the ride is in progress.
   useEffect(() => {
-    if (!active || !trip || simulated !== undefined) return;
+    if (!active || paused || !trip || simulated !== undefined) return;
     if (!("geolocation" in navigator)) {
       setGpsError("This browser has no location service.");
       return;
@@ -51,7 +66,7 @@ export function useVouchers({ rideAddress, rideId, passenger, fare, voucherKey, 
       { enableHighAccuracy: true, maximumAge: 5_000 },
     );
     return () => navigator.geolocation.clearWatch(watch);
-  }, [active, trip, simulated]);
+  }, [active, paused, trip, simulated]);
 
   // Keep the screen on: a locked phone stops the GPS, and the vouchers with it.
   useEffect(() => {
@@ -81,18 +96,48 @@ export function useVouchers({ rideAddress, rideId, passenger, fare, voucherKey, 
   // Sign when the position is worth more than the last voucher. The amount is
   // measured from a remaining distance, so one voucher catches up after a pause.
   useEffect(() => {
-    if (!active || paused || !privateKey || !target || target.amount <= signedAmount || signing.current) return;
+    if (!active || !restored || paused || !privateKey || !target || target.amount <= signedAmount || signing.current) return;
     signing.current = true;
+    let stopped = false;
     signVoucher(privateKey, rideAddress, rideId, target.amount)
-      .then(async (signed) => {
+      .then((signed) => {
+        signing.current = false;
+        if (stopped) return;
         saveLastVoucher(rideAddress, signed);
-        // Setting the voucher re-runs this effect, which signs again if the position moved on meanwhile.
         setVoucher((last) => (!last || signed.amount > last.amount ? signed : last));
-        setDelivered(await sendVoucher(signed, passenger));
       })
-      .catch(() => {})
-      .finally(() => { signing.current = false; });
-  }, [active, paused, privateKey, target?.amount, signedAmount, rideAddress, rideId, passenger]);
+      .catch(() => { signing.current = false; });
+    return () => { stopped = true; signing.current = false; };
+  }, [active, restored, paused, privateKey, target?.amount, signedAmount, rideAddress, rideId]);
+
+  // Delivery is independent from signing. A failed relay or a backgrounded
+  // phone retries the highest voucher without signing or prompting the wallet.
+  useEffect(() => {
+    if (!active || !restored || !voucher) return;
+    let stopped = false;
+    let sending = false;
+    let acknowledged = false;
+    setDelivered(undefined);
+    const deliver = async () => {
+      if (stopped || sending || acknowledged) return;
+      sending = true;
+      const ok = await sendVoucher(voucher, passenger);
+      sending = false;
+      if (!stopped) {
+        acknowledged = ok;
+        setDelivered(ok);
+      }
+    };
+    void deliver();
+    const timer = window.setInterval(() => { void deliver(); }, 8_000);
+    const resume = () => { if (document.visibilityState === "visible") void deliver(); };
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [active, restored, voucher, passenger]);
 
   return {
     /** Amount signed so far and the tranches it covers, to draw the road. */
@@ -117,13 +162,11 @@ const spread = ({ progress, arrived }: { progress: number; arrived: boolean }) =
  * Hands the voucher to the driver through the relay (relay/README.md, kind "voucher").
  * The relay only carries it: it cannot forge or change a signed amount.
  */
-async function sendVoucher(voucher: Voucher, sender: Address): Promise<boolean> {
-  if (!supabase) return false;
-  const { error } = await supabase.from("ride_messages").insert({
-    ride_id: Number(voucher.rideId),
-    sender,
-    kind: "voucher",
-    body: JSON.stringify({ amount: voucher.amount.toString(), signature: voucher.signature }),
-  });
-  return !error;
+async function sendVoucher(voucher: Voucher, _sender: Address): Promise<boolean> {
+  try {
+    await sendRelayMessage(voucher.rideId, "voucher", JSON.stringify({ amount: voucher.amount.toString(), signature: voucher.signature }));
+    return true;
+  } catch {
+    return false;
+  }
 }

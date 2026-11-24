@@ -1,8 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { parseEventLogs, stringToHex, type Abi, type Address } from "viem";
 import { useAccount, usePublicClient, useReadContract, useWatchContractEvent } from "wagmi";
 import { CHAIN } from "./lib/wagmi";
-import { RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
+import { DEPLOY_BLOCK, RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ride";
 import { rideAbi } from "./lib/ride.abi";
 import { short } from "./lib/tx";
 import { useTx, type Tx } from "./lib/useTx";
@@ -12,8 +13,10 @@ import { drawPickupSecret, pickupCommit, saveSecret } from "./lib/pickupSecret";
 import { createVoucherKey } from "./lib/voucherKey";
 import { saveTrip } from "./lib/trip";
 import { CAN_SIMULATE, useVouchers } from "./lib/useVouchers";
+import { rideHistory } from "./lib/history";
 import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
+import { RelayPanel } from "./RelayPanel";
 import { PickupQr } from "./PickupQr";
 import { Actions, Amount, Button, Note, Road, Row, Rows, Status } from "./ui";
 import { amountOnly, clock, countdown, km, usdc } from "./ui/format";
@@ -58,7 +61,7 @@ export function PassengerPanel() {
     <>
       {chainId !== CHAIN.id && <Note>Switch your wallet to {CHAIN.name} to order.</Note>}
       {rideId !== undefined ? (
-        <RideView id={rideId} tx={tx} onNewRide={() => { tx.reset(); setRideId(undefined); }} />
+        <RideView key={`${address}:${rideId}`} id={rideId} tx={tx} onNewRide={() => { tx.reset(); setRideId(undefined); }} />
       ) : lookedUp === address ? (
         <OrderForm address={address} tx={tx} onOrdered={setRideId} />
       ) : (
@@ -254,7 +257,6 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
   const payableAt = r.claimedAt + BigInt(config.challengeWindow);
   const locked = r.fare + r.maxWaitFee;
   const cancelFee = config.cancelFee < locked ? config.cancelFee : locked;
-  const platformFee = (r.fare * BigInt(config.feeBps)) / 10_000n;
   const send = (label: string, functionName: "cancel" | "driverLate" | "confirmDropoff") =>
     tx.send(label, { ...ride, address: rideAddress, functionName, args: [id] }, { from: address });
 
@@ -298,6 +300,7 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
         </Status>
         {!late && <Note>Must arrive within {countdown(r.arriveDeadline - now)}.</Note>}
         {details}
+        <RelayPanel rideId={id} passenger={r.passenger} driver={r.driver} status={r.status} voucherKey={r.voucherKey} />
         <Actions>
           {late ? (
             <Button kind="go" disabled={tx.busy} onClick={() => void send("Driver late", "driverLate")}>
@@ -335,12 +338,15 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
           </Row>
         </Rows>
         <PickupQr commit={r.pickupCommit} />
+        <RelayPanel rideId={id} passenger={r.passenger} driver={r.driver} status={r.status} voucherKey={r.voucherKey} />
       </>
     );
   }
 
   if (r.status === 4) {
     return (
+      <>
+      <RelayPanel rideId={id} passenger={r.passenger} driver={r.driver} status={r.status} voucherKey={r.voucherKey} />
       <OnTheRide
         rideAddress={rideAddress}
         id={id}
@@ -355,6 +361,7 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
         tx={tx}
         onArrived={() => void send("Confirm drop-off", "confirmDropoff")}
       />
+      </>
     );
   }
 
@@ -405,31 +412,29 @@ function RideView({ id, tx, onNewRide }: { id: bigint; tx: Tx; onNewRide: () => 
     );
   }
 
-  const paid = r.status === COMPLETED;
-  // As paid by confirmDropoff (and the interim finalize): the full fare.
-  // TODO(#23): a partial settle pays a share of the fare; read RideCompleted instead.
-  const toDriver = r.driverNet + r.waitFee;
-  return (
-    <>
-      <Status sub={`Ride ${id.toString()} is closed.`}>{paid ? "Ride paid" : "Ride cancelled"}</Status>
-      {paid ? (
-        <Rows>
-          <Row label="Your driver got">{usdc(toDriver)}</Row>
-          <Row label="Waiting fee, included">{usdc(r.waitFee)}</Row>
-          <Row label="Platform fee">{usdc(platformFee)}</Row>
-          <Row label="Back to you">{usdc(locked - toDriver - platformFee)}</Row>
-        </Rows>
-      ) : (
-        <Rows>
-          <Row label="Fare">{usdc(r.fare)}</Row>
-          <Row label="Distance">{km(r.distance)}</Row>
-        </Rows>
-      )}
-      <Actions>
-        <Button kind="go" onClick={onNewRide}>Order a new ride</Button>
-      </Actions>
-    </>
-  );
+  return <ClosedRide id={id} passenger={r.passenger} driverBond={config.driverBond} locked={locked} onNewRide={onNewRide} />;
+}
+
+function ClosedRide({ id, passenger, driverBond, locked, onNewRide }: { id: bigint; passenger: Address; driverBond: bigint; locked: bigint; onNewRide: () => void }) {
+  const client = usePublicClient({ chainId: CHAIN.id });
+  const history = useQuery({
+    queryKey: ["closedRide", CHAIN.id, RIDE_ADDRESS, id.toString(), passenger, driverBond.toString()],
+    queryFn: () => rideHistory(client!, RIDE_ADDRESS!, DEPLOY_BLOCK, passenger, driverBond),
+    enabled: !!client && !!RIDE_ADDRESS,
+    retry: 2,
+  });
+  const entry = history.data?.find((item) => item.id === id);
+  const event = entry?.events.findLast((item) => item.eventName === "RideCompleted" || item.eventName === "RideCancelled");
+  return <>
+    <Status sub={`Ride ${id.toString()} is closed.`}>{entry?.outcome === "paid" ? "Ride paid" : "Ride closed"}</Status>
+    {event && (event.eventName === "RideCompleted" || event.eventName === "RideCancelled") ? <Rows>
+      <Row label="Driver credit, including bond">{usdc(event.args.toDriver)}</Row>
+      {event.eventName === "RideCompleted" && <Row label="Platform fee">{usdc(event.args.fee)}</Row>}
+      <Row label="Back to you">{usdc(event.args.refund)}</Row>
+      <Row label="Your total cost">{usdc(locked - event.args.refund)}</Row>
+    </Rows> : <p className="hint">{history.error ? "Payment details are unavailable. Your credits can still be withdrawn below." : "Reading the final payment from the contract events…"}</p>}
+    <Actions><Button kind="go" onClick={onNewRide}>Order a new ride</Button></Actions>
+  </>;
 }
 
 interface OnTheRideProps {
@@ -450,7 +455,9 @@ interface OnTheRideProps {
 
 /** The ride pays itself: the app signs one more tranche each time the car gets closer to the destination. */
 function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, endsBy, now, voucherKey, trancheBps, tx, onArrived }: OnTheRideProps) {
-  const pay = useVouchers({ rideAddress, rideId: id, passenger, fare, voucherKey, trancheBps, active: true });
+  const { address, chainId } = useAccount();
+  const active = address?.toLowerCase() === passenger.toLowerCase() && chainId === CHAIN.id;
+  const pay = useVouchers({ rideAddress, rideId: id, passenger, fare, voucherKey, trancheBps, active });
   const done = pay.signedAmount >= fare;
 
   return (
@@ -460,16 +467,16 @@ function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, endsB
           pay.cannotSign
             ? "This browser cannot pay this ride as it goes."
             : pay.paused
-              ? "Payments are stopped. Your driver sees it."
+              ? "Signing is stopped. Your driver can cash the last voucher."
               : `Started at ${clock(startedAt)}. You pay as the car gets closer.`
         }
       >
         {done ? "You have arrived" : "On the ride"}
       </Status>
       <Road signed={pay.tranches} total={pay.totalTranches} />
-      <Amount value={amountOnly(pay.signedAmount)} label={`of ${usdc(fare)} paid`} />
+      <Amount value={amountOnly(pay.signedAmount)} label={`of ${usdc(fare)} signed`} />
       <Rows>
-        <Row label="Still locked">{usdc(fare - pay.signedAmount)}</Row>
+        <Row label="Fare not yet signed">{usdc(fare - pay.signedAmount)}</Row>
         <Row label="Waiting fee charged">{usdc(waitFee)}</Row>
         <Row label="Ride must end by">
           {clock(endsBy)}
@@ -504,6 +511,9 @@ function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, endsB
         <Button kind="go" disabled={tx.busy} onClick={onArrived}>
           I've arrived, pay the full fare
         </Button>
+        {now >= endsBy && <Button kind="danger" disabled={tx.busy} onClick={() => void tx.send("End timed-out ride", { ...ride, address: rideAddress, functionName: "abandon", args: [id] }, { from: address })}>
+          End timed-out ride: burn one tranche and refund the rest after waiting fees
+        </Button>}
         {!pay.cannotSign && !done && (
           pay.paused ? (
             <Button onClick={() => pay.setPaused(false)}>Resume paying</Button>

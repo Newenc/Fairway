@@ -79,7 +79,7 @@ const LAST = "fairway:voucher-last:";
 /** The last voucher signed for a ride survives a reload, so the signed amount never goes down. */
 export function saveLastVoucher(rideAddress: Address, voucher: Voucher): void {
   try {
-    localStorage.setItem(`${LAST}${rideAddress.toLowerCase()}:${voucher.rideId}`, JSON.stringify({ amount: voucher.amount.toString(), signature: voucher.signature }));
+    localStorage.setItem(`${LAST}${CHAIN.id}:${rideAddress.toLowerCase()}:${voucher.rideId}`, JSON.stringify({ amount: voucher.amount.toString(), signature: voucher.signature }));
   } catch {
     // Storage blocked: the voucher still went to the driver.
   }
@@ -87,9 +87,10 @@ export function saveLastVoucher(rideAddress: Address, voucher: Voucher): void {
 
 export function loadLastVoucher(rideAddress: Address, rideId: bigint): Voucher | undefined {
   try {
-    const raw = localStorage.getItem(`${LAST}${rideAddress.toLowerCase()}:${rideId}`);
+    const raw = localStorage.getItem(`${LAST}${CHAIN.id}:${rideAddress.toLowerCase()}:${rideId}`);
     if (!raw) return undefined;
     const { amount, signature } = JSON.parse(raw) as { amount: string; signature: Hex };
+    if (typeof amount !== "string" || !/^\d+$/.test(amount) || typeof signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(signature)) return undefined;
     return { rideId, amount: BigInt(amount), signature };
   } catch {
     return undefined;
