@@ -3,12 +3,14 @@ import { baseSepolia } from "wagmi/chains";
 import { injected } from "wagmi/connectors";
 import { defineChain } from "viem";
 
-// The local Hardhat node, as Practical A set it up.
+const localRpc = import.meta.env.VITE_LOCAL_RPC_URL || "http://127.0.0.1:8545";
+
+// A LAN URL lets the laptop and phone read the same disposable local node.
 export const hardhat = defineChain({
   id: 31337,
   name: "Hardhat",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-  rpcUrls: { default: { http: ["http://127.0.0.1:8545"] } },
+  rpcUrls: { default: { http: [localRpc] } },
 });
 
 const rpc = import.meta.env.VITE_BASE_SEPOLIA_RPC_URL as string | undefined;
@@ -20,7 +22,7 @@ export const config = createConfig({
   // The page's own providers for reads, so it works before a wallet is
   // connected. An empty rpc means the chain's public endpoint.
   transports: {
-    [hardhat.id]: http("http://127.0.0.1:8545"),
+    [hardhat.id]: http(localRpc),
     [baseSepolia.id]: http(rpc || undefined),
   },
   // Every watcher polls at this interval. viem's default is four seconds,

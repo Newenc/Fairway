@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "node": "hardhat node",
     "deploy:local": "hardhat ignition deploy ignition/modules/LocalRide.ts --network localhost",
-    "deploy:base-sepolia": "hardhat ignition deploy ignition/modules/Ride.ts --network baseSepolia --parameters ignition/parameters/base-sepolia.json --verify"
+    "deploy:base-sepolia": "hardhat ignition deploy ignition/modules/Ride.ts --network baseSepolia --build-profile production --deployment-id fairway-vouchers-84532 --parameters ignition/parameters/base-sepolia.json --verify"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-ignition": "^3.1.9",
