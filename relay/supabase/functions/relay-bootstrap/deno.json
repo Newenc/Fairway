@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.118.0"
+  },
+  "nodeModulesDir": "auto",
+  "lock": true,
+  "tasks": {
+    "check": "deno check index.ts handler_test.ts protocol_test.ts",
+    "test": "deno test --allow-env ."
+  }
+}
