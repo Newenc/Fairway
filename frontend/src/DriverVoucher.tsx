@@ -6,7 +6,7 @@ import { useDriverRoute } from "./lib/useDriverRoute";
 import { useDriverVouchers } from "./lib/useDriverVouchers";
 import { trancheCount, tranchesOf } from "./lib/voucher";
 import type { Tx } from "./lib/useTx";
-import { Actions, Amount, Button, Note, Road, Row, Rows, Status } from "./ui";
+import { Actions, Amount, Button, Icon, Note, Road, Row, Rows, Status } from "./ui";
 import { amountOnly, usdc } from "./ui/format";
 
 export function DriverVoucher({
@@ -158,7 +158,7 @@ function DriverRouteEditor({
       </label>
       <div className="item-actions">
         <Button small disabled={locating} onClick={() => void useCurrentPosition()}>
-          {locating ? "Reading your location..." : "Use my position as pickup"}
+          <Icon name="locate" />{locating ? "Reading your location..." : "Use my position as pickup"}
         </Button>
       </div>
       <label className="field">

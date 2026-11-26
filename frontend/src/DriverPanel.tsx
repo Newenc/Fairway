@@ -13,7 +13,7 @@ import { DEPLOY_BLOCK, RIDE_ADDRESS, TOKEN_ADDRESS, ride, token } from "./lib/ri
 import { reason } from "./lib/tx";
 import { useTx } from "./lib/useTx";
 import { CHAIN, config as wagmiConfig } from "./lib/wagmi";
-import { Actions, Button, Chip, Note, Status } from "./ui";
+import { Actions, Button, Chip, Icon, Note, Status } from "./ui";
 import { km, usdc } from "./ui/format";
 
 export function DriverPanel() {
@@ -271,7 +271,7 @@ export function DriverPanel() {
       />
 
       <Actions>
-        <Button onClick={() => void refresh()} disabled={loading || !RIDE_ADDRESS}>Refresh rides</Button>
+        <Button onClick={() => void refresh()} disabled={loading || !RIDE_ADDRESS}><Icon name="refresh" />Refresh rides</Button>
       </Actions>
     </>
   );

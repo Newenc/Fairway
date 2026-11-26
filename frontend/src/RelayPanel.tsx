@@ -4,7 +4,7 @@ import { useAccount } from "wagmi";
 import { getRelayMessages, requestRelaySession, sendRelayMessage, subscribeRelayMessages, type RelayMessage } from "./lib/relay";
 import { supabase } from "./lib/supabase";
 import { loadTrip } from "./lib/trip";
-import { Button, Note } from "./ui";
+import { Button, Icon, Note } from "./ui";
 
 interface Props {
   rideId: bigint;
@@ -110,7 +110,7 @@ export function RelayPanel({ rideId, passenger, driver, status, voucherKey }: Pr
           {isPassenger && (
             <form className="chat-row" onSubmit={(event) => { event.preventDefault(); void send("pickup_address", pickup); }}>
               <input aria-label="Exact pickup address" placeholder="Exact pickup spot" value={pickup} maxLength={1000} onChange={(event) => setPickup(event.target.value)} autoComplete="off" />
-              <Button small type="submit" aria-label="Share pickup with driver" disabled={busy || !pickup.trim()}>Share</Button>
+              <Button small icon type="submit" aria-label="Share pickup with driver" title="Share pickup with driver" disabled={busy || !pickup.trim()}><Icon name="pin" /></Button>
             </form>
           )}
           <ul className="chat-log" aria-live="polite">
@@ -129,7 +129,7 @@ export function RelayPanel({ rideId, passenger, driver, status, voucherKey }: Pr
           </ul>
           <form className="chat-row" onSubmit={(event) => { event.preventDefault(); void send("chat", text); }}>
             <input aria-label="Message before pickup" placeholder={isPassenger ? "Message your driver" : "Message your passenger"} value={text} maxLength={1000} onChange={(event) => setText(event.target.value)} autoComplete="off" />
-            <Button small kind="go" type="submit" aria-label="Send message" disabled={busy || !text.trim()}>Send</Button>
+            <Button small icon kind="go" type="submit" aria-label="Send message" title="Send message" disabled={busy || !text.trim()}><Icon name="send" /></Button>
           </form>
         </div>
       )}

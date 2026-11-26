@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toDataURL } from "qrcode";
 import type { Hex } from "viem";
 import { loadSecret } from "./lib/pickupSecret";
-import { Button } from "./ui";
+import { Button, Icon } from "./ui";
 
 /** The passenger's pickup secret as a QR code for the driver to scan, and as text for the two-window demo. */
 export function PickupQr({ commit }: { commit: Hex }) {
@@ -46,7 +46,7 @@ export function PickupQr({ commit }: { commit: Hex }) {
       <p className="hint">Only someone next to you can scan it. Do not send it to anyone.</p>
       <p className="secret-row">
         <code className="secret">{secret}</code>
-        <Button small onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</Button>
+        <Button small icon aria-label={copied ? "Copied" : "Copy"} title={copied ? "Copied" : "Copy"} onClick={() => void copy()}><Icon name={copied ? "check" : "copy"} /></Button>
       </p>
     </div>
   );

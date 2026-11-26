@@ -18,7 +18,7 @@ import { recentRides } from "./lib/recentRides";
 import { TxStatus } from "./TxStatus";
 import { RelayPanel } from "./RelayPanel";
 import { PickupQr } from "./PickupQr";
-import { Actions, Amount, Button, Note, Road, Row, Rows, Status } from "./ui";
+import { Actions, Amount, Button, Icon, Note, Road, Row, Rows, Status } from "./ui";
 import { amountOnly, clock, countdown, km, usdc } from "./ui/format";
 
 // Completed, Cancelled: nothing left to do on the ride itself.
@@ -177,7 +177,7 @@ function OrderForm({ address, tx, onOrdered }: { address: Address; tx: Tx; onOrd
         <span className="field-row">
           <input list="places" value={pickupText} onChange={(event) => setPickupText(event.target.value)} placeholder="A place, or lat, lng" autoComplete="off" />
           <Button small onClick={locate} disabled={locating || !("geolocation" in navigator)}>
-            {locating ? "Locating..." : "Use my location"}
+            <Icon name="locate" />{locating ? "Locating..." : "Use my location"}
           </Button>
         </span>
       </label>
