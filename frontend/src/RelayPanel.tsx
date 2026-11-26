@@ -110,7 +110,7 @@ export function RelayPanel({ rideId, passenger, driver, status, voucherKey }: Pr
           {isPassenger && (
             <form className="chat-row" onSubmit={(event) => { event.preventDefault(); void send("pickup_address", pickup); }}>
               <input aria-label="Exact pickup address" placeholder="Exact pickup spot" value={pickup} maxLength={1000} onChange={(event) => setPickup(event.target.value)} autoComplete="off" />
-              <Button small icon type="submit" aria-label="Share pickup with driver" title="Share pickup with driver" disabled={busy || !pickup.trim()}><Icon name="pin" /></Button>
+              <Button small type="submit" aria-label="Share pickup with driver" title="Share pickup with driver" disabled={busy || !pickup.trim()}><Icon name="pin" />Share</Button>
             </form>
           )}
           <ul className="chat-log" aria-live="polite">
