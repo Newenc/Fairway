@@ -8,7 +8,7 @@ import { EXPLORER, short } from "./lib/tx";
 import { DriverPanel } from "./DriverPanel";
 import { PassengerPanel } from "./PassengerPanel";
 import { HistoryPanel } from "./HistoryPanel";
-import { Button, Row, Rows, Status } from "./ui";
+import { Button, Icon, Row, Rows, Status } from "./ui";
 import { usdc } from "./ui/format";
 
 const DOMAIN_ABI = parseAbi(["function eip712Domain() view returns (bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)"]);
@@ -43,7 +43,7 @@ function Wallet() {
       ) : (
         <span>{short(address)}</span>
       )}
-      <Button small onClick={() => disconnect()}>Disconnect</Button>
+      <Button small icon aria-label="Disconnect" title="Disconnect" onClick={() => disconnect()}><Icon name="leave" /></Button>
     </div>
   );
 }

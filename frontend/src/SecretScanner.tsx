@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { IScannerControls } from "@zxing/browser";
-import { Button } from "./ui";
+import { Button, Icon } from "./ui";
 
 interface Props { onSecret: (secret: string) => void; disabled?: boolean }
 
@@ -64,7 +64,7 @@ export function SecretScanner({ onSecret, disabled = false }: Props) {
   }
 
   return <div className="item-actions">
-    <Button kind="go" onClick={() => void start()} disabled={scanning || disabled}>Scan the passenger's code</Button>
+    <Button kind="go" onClick={() => void start()} disabled={scanning || disabled}><Icon name="scan" />Scan the passenger's code</Button>
     {scanning && <Button onClick={stop}>Stop camera</Button>}
     <video ref={video} muted playsInline className={scanning ? "scanner-video" : "scanner-video hidden"} />
     {error && <p className="hint bad" role="alert">{error}</p>}
