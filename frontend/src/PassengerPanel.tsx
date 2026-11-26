@@ -512,7 +512,7 @@ function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, endsB
           I've arrived, pay the full fare
         </Button>
         {now >= endsBy && <Button kind="danger" disabled={tx.busy} onClick={() => void tx.send("End timed-out ride", { ...ride, address: rideAddress, functionName: "abandon", args: [id] }, { from: address })}>
-          End timed-out ride: burn one tranche and refund the rest after waiting fees
+          End timed-out ride, refund all but one tranche
         </Button>}
         {!pay.cannotSign && !done && (
           pay.paused ? (
