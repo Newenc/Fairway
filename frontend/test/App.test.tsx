@@ -18,6 +18,7 @@ vi.mock("wagmi", () => ({
   useAccount: () => ({ address: undefined }),
   useConnect: () => ({ connect: vi.fn(), connectors: [] }),
   useDisconnect: () => ({ disconnect: vi.fn() }),
+  useSwitchChain: () => ({ switchChain: vi.fn(), isPending: false }),
   useReadContract: ({ functionName }: { functionName: string }) => functionName === "eip712Domain"
     ? { data: mocks.domain, error: mocks.domainError, isPending: false }
     : { data: {}, isPending: false },

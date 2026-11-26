@@ -1,6 +1,6 @@
 import { parseAbi } from "viem";
 import { useEffect, useState, type ReactNode } from "react";
-import { useAccount, useConnect, useDisconnect, useReadContract } from "wagmi";
+import { useAccount, useConnect, useDisconnect, useReadContract, useSwitchChain } from "wagmi";
 import { CHAIN } from "./lib/wagmi";
 import { RIDE_ADDRESS, ride } from "./lib/ride";
 import { supabase } from "./lib/supabase";
@@ -31,13 +31,18 @@ function Wallet() {
   const { address, chainId } = useAccount();
   const { connect, connectors } = useConnect();
   const { disconnect } = useDisconnect();
+  const { switchChain, isPending } = useSwitchChain();
 
   if (!address) {
     return <Button kind="go" small onClick={() => connect({ connector: connectors[0] })}>Connect wallet</Button>;
   }
   return (
     <div className="wallet">
-      {chainId !== CHAIN.id ? <span className="bad">Switch to {CHAIN.name}</span> : <span>{short(address)}</span>}
+      {chainId !== CHAIN.id ? (
+        <Button kind="go" small disabled={isPending} onClick={() => switchChain({ chainId: CHAIN.id })}>Switch to {CHAIN.name}</Button>
+      ) : (
+        <span>{short(address)}</span>
+      )}
       <Button small onClick={() => disconnect()}>Disconnect</Button>
     </div>
   );
