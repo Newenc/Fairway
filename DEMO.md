@@ -41,6 +41,9 @@ not as a public-testnet or phone rehearsal:
 ### Still unexecuted
 
 - No clean-browser-profile rehearsal has been completed.
+- The local fallback was checked on 2026-11-27 up to the wallet: node, local
+  deployment, scripts/local-smoke.mjs and the app served against the node. No
+  wallet has run a ride on it.
 - The pickup address and chat messages were not checked in the public run.
 - No phone run: the camera QR scan and real GPS are not part of the demo.
 
@@ -246,7 +249,8 @@ Copy the printed LocalRideModule Ride and MockUSDC addresses. Start the app:
 
 In both profiles, open http://LAPTOP_LAN_IP:5173/?simulate and add a custom
 network with RPC http://LAPTOP_LAN_IP:8545, chain ID 31337 and ETH as the
-currency. Import two distinct accounts printed by the local node. The local
+currency. With both profiles on the laptop itself, 127.0.0.1 replaces
+LAPTOP_LAN_IP everywhere. Import two distinct accounts printed by the local node. The local
 module funds accounts 0-2 with MockUSDC. Its default configuration uses the
 real-scale amounts and longer deadlines, so read the local quotes and deadlines
 instead of the small public-demo fixture above.
