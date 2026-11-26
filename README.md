@@ -116,7 +116,7 @@ Values still pending must be filled before a rehearsal.
 
 | Item | Final value |
 | --- | --- |
-| Frozen commit | pending |
+| Frozen commit | Last commit on `main` before the 2026-11-27 freeze |
 | Base Sepolia Ride | [0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6](https://sepolia.basescan.org/address/0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6#code) (verified) |
 | Base Sepolia USDC | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
 | Ride deployment block | 63123792 |
