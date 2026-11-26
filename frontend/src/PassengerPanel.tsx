@@ -19,7 +19,7 @@ import { TxStatus } from "./TxStatus";
 import { RelayPanel } from "./RelayPanel";
 import { PickupQr } from "./PickupQr";
 import { Actions, Amount, Button, Icon, Note, Road, Row, Rows, Status } from "./ui";
-import { amountOnly, clock, countdown, km, usdc } from "./ui/format";
+import { amountOnly, clock, countdown, km, sentence, usdc } from "./ui/format";
 
 // Completed, Cancelled: nothing left to do on the ride itself.
 const COMPLETED = 6;
@@ -487,7 +487,7 @@ function OnTheRide({ rideAddress, id, passenger, fare, waitFee, startedAt, endsB
       {pay.cannotSign && (
         <Note>Open Fairway in the browser you ordered from, or confirm the drop-off with your wallet at the destination.</Note>
       )}
-      {pay.gpsError && <p className="hint bad" role="alert">Location unavailable: {pay.gpsError} Payments wait until it is back.</p>}
+      {pay.gpsError && <p className="hint bad" role="alert">{sentence(pay.gpsError)} Payments wait until your location is back.</p>}
       {pay.delivered === false && <p className="hint">The relay is not connected: your driver cannot see these payments yet.</p>}
 
       {CAN_SIMULATE && !pay.cannotSign && (

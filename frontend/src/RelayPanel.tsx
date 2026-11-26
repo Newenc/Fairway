@@ -5,6 +5,7 @@ import { getRelayMessages, requestRelaySession, sendRelayMessage, subscribeRelay
 import { supabase } from "./lib/supabase";
 import { loadTrip } from "./lib/trip";
 import { Button, Icon, Note } from "./ui";
+import { sentence } from "./ui/format";
 
 interface Props {
   rideId: bigint;
@@ -79,7 +80,7 @@ export function RelayPanel({ rideId, passenger, driver, status, voucherKey }: Pr
   if (!participant || status < 2 || status > 4) return null;
   if (!supabase) return <Note>The private relay is not set up. Exchange the pickup details directly; pickup and wallet payment still work.</Note>;
   const mine = (row: RelayMessage) => row.sender.toLowerCase() === address?.toLowerCase();
-  const failure = error && <p className="hint bad" role="alert">{error} On-chain pickup and payment remain available.</p>;
+  const failure = error && <p className="hint bad" role="alert">{sentence(error)} On-chain pickup and payment remain available.</p>;
 
   if (!prePickup) {
     return (
