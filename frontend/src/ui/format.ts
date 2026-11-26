@@ -24,3 +24,9 @@ export function countdown(seconds: bigint): string {
 export function km(metres: number): string {
   return `${(metres / 1000).toFixed(1)} km`;
 }
+
+/** A message from a wallet, browser or service, closed with a full stop so the next sentence reads apart. */
+export function sentence(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?…]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
