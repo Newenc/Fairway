@@ -11,7 +11,7 @@ Snapshot: 2026-11-24. Aiwa's authenticated GitHub account is `haihuac03`.
 | [#23 voucher settlement](https://github.com/Newenc/Fairway/issues/23) | 3 | Closed | [PR #62](https://github.com/Newenc/Fairway/pull/62): EIP-712 settlement, partial burn, timeout, ABI, attack tests and invariants. |
 | [#27 driver vouchers and settlement](https://github.com/Newenc/Fairway/issues/27) | 3 | Closed | #63: highest verified voucher, reload recovery, route-lag warning, exact payout preview and settlement. |
 | [#4 vouchers and relay slice](https://github.com/Newenc/Fairway/issues/4) | 3 | In progress | Implementation merged; hosted relay and the public end-to-end run remain. |
-| [#6 demo and rehearsals](https://github.com/Newenc/Fairway/issues/6) | 4 | In progress | [DEMO.md](../DEMO.md) supplies the happy/partial/rejected/timeout run and jury Q&A. Public deployment and two clean-profile, two-phone rehearsals remain. |
+| [#6 demo and rehearsals](https://github.com/Newenc/Fairway/issues/6) | 4 | In progress | [DEMO.md](../DEMO.md) supplies the happy/partial/rejected/timeout run and jury Q&A. Deployed; first public run done on 2026-11-26. Two clean-profile rehearsals remain. |
 
 Other owners' dependencies: Newenc owns #7, #19, #22, #28 and #57; KomiWolf owns
 #26 and the waiting/completion slice #3. #63 also integrates pickup/chat and
@@ -40,15 +40,15 @@ passenger delivery needed by #26/#28. Their hosted-device checks remain separate
 1. **Fresh Base Sepolia deployment.** Done on 2026-11-24: `0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6`, block 63123792,
    verified. The old address `0x4e9a3a44236eD8Fe5A641572977471a348EcC57a` is incompatible.
 2. **Hosted relay.** Done on 2026-11-26: project `wuqveccmdbpffnycnmck` set up per
-   [relay/README.md](../relay/README.md) and wired into the hosted app. Not yet
-   exercised by a wallet session.
+   [relay/README.md](../relay/README.md) and wired into the hosted app. Both demo
+   wallets signed in and a voucher was delivered and settled through it.
 3. **HTTPS.** Done on 2026-11-24: GitHub Pages serves https://fairwayride.app/ from `main`,
    see [frontend/DEPLOYMENT.md](../frontend/DEPLOYMENT.md).
 4. **Rehearse.** Fund two distinct test wallets, record the actual deployment card,
-   and run [DEMO.md](../DEMO.md) twice from clean profiles on two phones. Record
+   and run [DEMO.md](../DEMO.md) twice from two clean browser profiles. Record
    receipts, the HTTPS URL and observed results before closing #6.
 
-Step 4 has not been performed. Local tests do not replace a public
-transaction, hosted relay check, HTTPS deployment or phone rehearsal. The local
+A first public run happened on 2026-11-26 (see DEMO.md); the two clean-profile
+rehearsals of step 4 remain. The local
 fallback uses `VITE_LOCAL_RPC_URL` with the laptop's LAN IP for phone reads;
 plain HTTP still requires the simulator and pasted pickup code.
