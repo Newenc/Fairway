@@ -7,7 +7,7 @@ Snapshot: 2026-11-24. Aiwa's authenticated GitHub account is `haihuac03`.
 | Issue | Sprint | Status | Delivered / remaining |
 | --- | --- | --- | --- |
 | [#21 driver no-show and balance](https://github.com/Newenc/Fairway/issues/21) | 2 | Closed | [PR #63](https://github.com/Newenc/Fairway/pull/63): deadline-gated no-show/finalize, contested outcome, balance and withdrawal. |
-| [#25 secure Supabase relay](https://github.com/Newenc/Fairway/issues/25) | 2 | In progress | Code, migration, bootstrap, policies and tests merged in #63. An authenticated project must still be selected or provisioned and deployed. |
+| [#25 secure Supabase relay](https://github.com/Newenc/Fairway/issues/25) | 2 | In progress | Code, migration, bootstrap, policies and tests merged in #63. Hosted project provisioned on 2026-11-26; the end-to-end check remains. |
 | [#23 voucher settlement](https://github.com/Newenc/Fairway/issues/23) | 3 | Closed | [PR #62](https://github.com/Newenc/Fairway/pull/62): EIP-712 settlement, partial burn, timeout, ABI, attack tests and invariants. |
 | [#27 driver vouchers and settlement](https://github.com/Newenc/Fairway/issues/27) | 3 | Closed | #63: highest verified voucher, reload recovery, route-lag warning, exact payout preview and settlement. |
 | [#4 vouchers and relay slice](https://github.com/Newenc/Fairway/issues/4) | 3 | In progress | Implementation merged; hosted relay and the public end-to-end run remain. |
@@ -39,18 +39,16 @@ passenger delivery needed by #26/#28. Their hosted-device checks remain separate
 
 1. **Fresh Base Sepolia deployment.** Done on 2026-11-24: `0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6`, block 63123792,
    verified. The old address `0x4e9a3a44236eD8Fe5A641572977471a348EcC57a` is incompatible.
-2. **Hosted relay.** The current Supabase browser session is signed out; local
-   frontend URL/anon-key fields are empty and no management credential is available.
-   A project may exist under another account. Sign in, select the intended project
-   or create one if needed, then follow [relay/README.md](../relay/README.md).
-   Keep service-role credentials server-side.
+2. **Hosted relay.** Done on 2026-11-26: project `wuqveccmdbpffnycnmck` set up per
+   [relay/README.md](../relay/README.md) and wired into the hosted app. Not yet
+   exercised by a wallet session.
 3. **HTTPS.** Done on 2026-11-24: GitHub Pages serves https://fairwayride.app/ from `main`,
    see [frontend/DEPLOYMENT.md](../frontend/DEPLOYMENT.md).
 4. **Rehearse.** Fund two distinct test wallets, record the actual deployment card,
    and run [DEMO.md](../DEMO.md) twice from clean profiles on two phones. Record
    receipts, the HTTPS URL and observed results before closing #6.
 
-Steps 2 and 4 have not been performed. Local tests do not replace a public
+Step 4 has not been performed. Local tests do not replace a public
 transaction, hosted relay check, HTTPS deployment or phone rehearsal. The local
 fallback uses `VITE_LOCAL_RPC_URL` with the laptop's LAN IP for phone reads;
 plain HTTP still requires the simulator and pasted pickup code.

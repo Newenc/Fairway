@@ -24,7 +24,7 @@ The contract, driver interface and secure relay implementation are merged:
   type checks pass. Both merged PRs passed GitHub CI.
 - Deployed: the contract is live and verified on Base Sepolia and the frontend is
   served over HTTPS at https://fairwayride.app/ (see Deployment evidence).
-  The Supabase relay project is not provisioned yet.
+  The Supabase relay is provisioned (https://wuqveccmdbpffnycnmck.supabase.co); no end-to-end run has exercised it yet.
 - No hosted two-phone or clean-profile rehearsal has been completed. See
   [DEMO.md](DEMO.md) for the exact run and the evidence still required.
 
@@ -121,7 +121,7 @@ Values still pending must be filled before a rehearsal.
 | Base Sepolia USDC | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
 | Ride deployment block | 63123792 |
 | Hosted HTTPS app | https://fairwayride.app/ |
-| Secure relay project | pending |
+| Secure relay project | https://wuqveccmdbpffnycnmck.supabase.co |
 | Passenger account | pending |
 | Driver account | pending |
 
