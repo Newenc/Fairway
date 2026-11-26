@@ -24,8 +24,8 @@ The contract, driver interface and secure relay implementation are merged:
   type checks pass. Both merged PRs passed GitHub CI.
 - Deployed: the contract is live and verified on Base Sepolia and the frontend is
   served over HTTPS at https://fairwayride.app/ (see Deployment evidence).
-  The Supabase relay is provisioned (https://wuqveccmdbpffnycnmck.supabase.co); no end-to-end run has exercised it yet.
-- No hosted two-phone or clean-profile rehearsal has been completed. See
+  The Supabase relay is provisioned (https://wuqveccmdbpffnycnmck.supabase.co); a first public run used it on 2026-11-26 (see DEMO.md).
+- No clean-profile rehearsal has been completed. See
   [DEMO.md](DEMO.md) for the exact run and the evidence still required.
 
 The operational checklist and external blockers are in
@@ -96,7 +96,7 @@ frontend/.env.local, run npm run abi in frontend, and start the app:
     npm run dev
 
 The local deployment uses MockUSDC and funds Hardhat accounts 0-2. The exact
-phone fallback, including its limitations, is in [DEMO.md](DEMO.md).
+local fallback, including its limitations, is in [DEMO.md](DEMO.md).
 
 ## Base Sepolia deployment
 
@@ -122,8 +122,8 @@ Values still pending must be filled before a rehearsal.
 | Ride deployment block | 63123792 |
 | Hosted HTTPS app | https://fairwayride.app/ |
 | Secure relay project | https://wuqveccmdbpffnycnmck.supabase.co |
-| Passenger account | pending |
-| Driver account | pending |
+| Passenger account | [0x7939723e059fBf212ebdC57Cc50EF0c953e32f5A](https://sepolia.basescan.org/address/0x7939723e059fBf212ebdC57Cc50EF0c953e32f5A) |
+| Driver account | [0xD09186B6967A6f01fF6Dd6aC64f55C8738Eb5CEC](https://sepolia.basescan.org/address/0xD09186B6967A6f01fF6Dd6aC64f55C8738Eb5CEC) |
 
 ### Legacy deployment, not usable for the final demo
 

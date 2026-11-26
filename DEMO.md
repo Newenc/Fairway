@@ -1,8 +1,10 @@
-# Fairway two-phone demo
+# Fairway demo
 
 This runbook is prepared for the final defence. The contract is deployed and the
-app is hosted over HTTPS, but no HTTPS rehearsal, clean-profile rehearsal or
-two-phone run has happened. Keep failed or unavailable checks unchecked.
+app is hosted over HTTPS and the relay is live. The demo runs on one computer
+from two browser profiles side by side, passenger P and driver D, each with its
+own MetaMask account, so one shared screen shows both sides. A first public run
+is recorded below; the clean-profile rehearsals are still to do.
 
 ## Executed evidence and rehearsal boundary
 
@@ -38,8 +40,9 @@ not as a public-testnet or phone rehearsal:
 
 ### Still unexecuted
 
-- No two-phone happy, partial, rejected or timeout run has been rehearsed.
 - No clean-browser-profile rehearsal has been completed.
+- The pickup address and chat messages were not checked in the public run.
+- No phone run: the camera QR scan and real GPS are not part of the demo.
 
 The existing Base Sepolia address 0x4e9a3a44236eD8Fe5A641572977471a348EcC57a is
 old contract evidence. It has an incompatible arbiter-era voucher interface.
@@ -55,7 +58,16 @@ Do not use it for any run below.
 - Supabase relay provisioned: Web3 sign-in, migration, function secrets and
   `relay-bootstrap` deployed; the hosted app is rebuilt with its URL and public key.
   The function answers the app origin and rejects a request without a session.
-  No wallet has signed in through it yet.
+- First public run on https://fairwayride.app/?simulate from two Chrome profiles
+  with the P and D accounts below:
+  - Ride 3, full fare paid by the passenger with confirmDropoff:
+    [RideCompleted](https://sepolia.basescan.org/tx/0x64a9e86c481fbc2daae513f404bce64150ce9507582cc01b26b82906e7f6ae26)
+    toDriver 121050 (waiting fee 1050 included), fee 10000, refund 68950.
+  - Ride 4, wrong pickup secret refused in the interface, then a 14/20 voucher
+    delivered through the relay and settled by the driver:
+    [RideCompleted](https://sepolia.basescan.org/tx/0x0f92cb1bd15adda581d64dbe00cffdc4e6fa305d3868126a74d6cd084facc12a)
+    toDriver 93000, fee 7000, refund 95000, 5000 burned.
+  - Both wallets signed in to the relay; the driver screen showed the signed amount.
 
 ## Deployment card
 
@@ -64,14 +76,14 @@ observed. Rows that still describe an observation are pending.
 
 | Value | Required observation |
 | --- | --- |
-| Final commit | Same commit on both phones and the deployed contract source |
+| Final commit | The frozen commit handed to the jury |
 | Ride address | [0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6](https://sepolia.basescan.org/address/0x2448119b4C7748AFDa57C9703f8b1B2a01F716c6#code) |
 | USDC address | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
 | Ride deployment block | 63123792 |
 | HTTPS app | https://fairwayride.app/ |
 | Secure relay URL | https://wuqveccmdbpffnycnmck.supabase.co |
-| Passenger P | Dedicated wallet address on the passenger phone |
-| Driver D | Different dedicated wallet address on the driver phone |
+| Passenger P | [0x7939723e059fBf212ebdC57Cc50EF0c953e32f5A](https://sepolia.basescan.org/address/0x7939723e059fBf212ebdC57Cc50EF0c953e32f5A) |
+| Driver D | [0xD09186B6967A6f01fF6Dd6aC64f55C8738Eb5CEC](https://sepolia.basescan.org/address/0xD09186B6967A6f01fF6Dd6aC64f55C8738Eb5CEC) |
 
 The final ABI gate must show settle(rideId, amount, signature), must omit
 claimCompleted, and must not return a traceRoot field. If that gate fails, the
@@ -113,11 +125,11 @@ least two accept transactions, two arrivals, two starts and two settlements.
 
 1. Confirm the deployment card and ABI gate.
 2. Open the public contract on Basescan and confirm getConfig and rideCount.
-3. On P, open the HTTPS app in MetaMask's in-app browser and connect P. Confirm
+3. In browser profile P, open the HTTPS app with ?simulate and connect P. Confirm
    Base Sepolia and its USDC balance.
-4. On D, do the same with D. Confirm D's address differs from P's.
-5. On a laptop recording the run, open the final Basescan address and the same
-   HTTPS URL. Do not connect a wallet there for the primary run.
+4. In browser profile D, do the same with D. Confirm D's address differs from P's.
+5. Put the two windows side by side and open the final Basescan address in a
+   third tab.
 6. Create timeout ride T at least 15 minutes before the live segment. From P,
    order the fixed route. From D, accept, mark arrival and start within the
    first 60 seconds so waitFee is zero. Leave T InProgress. On P, stop signing
@@ -130,7 +142,7 @@ If T's 15 minutes pass before the main run reaches it, that is expected. If a
 network delay means it has not passed, show the TooEarly rejection and do not
 pretend the timeout was completed.
 
-## Main two-phone run
+## Main run
 
 Suggested speaker sequence: 0:00 happy, 4:00 partial and rejection, 7:30
 timeout, 9:00 trust boundaries, then Q&A. Receipt times can change; the order
@@ -138,18 +150,18 @@ must not.
 
 ### 1. Happy ride H: full EIP-712 voucher
 
-1. Passenger phone P opens the final HTTPS URL with ?simulate, selects
+1. Passenger profile P opens the final HTTPS URL with ?simulate, selects
    Passenger, and orders Epitech to Gare de Lyon.
 2. In the wallet, approve 0.17 USDC and send requestRide. Record ride H. The
    screen must show 0.10 fare, 0.07 maximum wait and 0.17 locked.
-3. Driver phone D selects Driver. Ride H appears with 0.09 net and 4.3 km. Set
+3. Driver profile D selects Driver. Ride H appears with 0.09 net and 4.3 km. Set
    ETA to 5 minutes and tap Accept. Approve the 0.03 bond if asked, then accept.
 4. P taps Connect private channel and signs the free wallet message. P sends
    the exact pickup address in the relay. D sees it and sends a short pre-pickup
    chat message. State that the relay carries this data; it never holds keys or
    escrow.
 5. D taps I'm at the pickup. P shows the 32-byte pickup QR.
-6. D scans the QR, or pastes the code if the camera is unavailable, then taps
+6. D pastes the pickup code shown under P's QR, then taps
    Start ride. Both screens show InProgress.
 7. On P, move the simulated position to 100 percent. The app signs a cumulative
    voucher of 0.10 USDC. D must show 0.10 of 0.10 USDC signed; do not proceed on
@@ -174,7 +186,7 @@ and the transaction moves to Completed once.
    Start ride. The UI must display
    "Start ride failed. Wrong pickup secret: scan the passenger's QR code again."
    No ride changes state. This is the rejected transaction shown to the jury.
-3. D scans P's real QR and starts the ride.
+3. D pastes P's real code and starts the ride.
 4. On P's simulated position, stop at 72 percent (safely inside the 70 percent tranche) and do not press
    I've arrived. Fourteen of twenty tranches are signed, so D must show 0.07 of
    0.10 USDC signed.
@@ -206,7 +218,7 @@ not save the last payment.
    burned amount is credited to owed[BURN] and is never transferred to the dead
    address. The contract keeps it, and no account can withdraw it.
 
-## If HTTPS hosting is not provisioned
+## Local fallback
 
 Run the local fallback on the laptop and tell the jury it is local:
 
@@ -229,7 +241,7 @@ Copy the printed LocalRideModule Ride and MockUSDC addresses. Start the app:
     VITE_SUPABASE_ANON_KEY= \
     npm run dev -- --host 0.0.0.0
 
-On both phones, open http://LAPTOP_LAN_IP:5173/?simulate and add a custom
+In both profiles, open http://LAPTOP_LAN_IP:5173/?simulate and add a custom
 network with RPC http://LAPTOP_LAN_IP:8545, chain ID 31337 and ETH as the
 currency. Import two distinct accounts printed by the local node. The local
 module funds accounts 0-2 with MockUSDC. Its default configuration uses the
@@ -240,12 +252,10 @@ Plain HTTP normally blocks browser geolocation and camera access, so use the
 paste field for the pickup secret and the simulator for progress. A local run
 does not supply HTTPS, public-chain liveness or camera evidence.
 
-Without a configured relay, exchange the pickup address directly and run the
-full-payment confirmDropoff fallback. Do not claim that the driver received a
-voucher. The partial-voucher and EIP-712 transport segments remain blocked
-until a relay is provisioned. The local smoke test is the fallback evidence for
-the signature and credit path; it is not a substitute for the two-phone
-rehearsal.
+The hosted relay only accepts the public app origin, so the local run has no
+relay: exchange the pickup address directly and run the full-payment
+confirmDropoff fallback. Do not claim that the driver received a voucher. The
+local smoke test is the fallback evidence for the signature and credit path.
 
 If Base Sepolia stalls during the public run, announce the network switch,
 open the local app and use only the local accounts. Never display the local
@@ -255,10 +265,10 @@ contract as a public deployment.
 
 | Problem | Immediate action | What may be claimed |
 | --- | --- | --- |
-| A public transaction is still pending after 60 seconds | Open Basescan from the phone or laptop. Wait for the receipt; do not submit a replacement from another account. If the network is stalled, switch to the prepared local run and name the network. | The public transaction only after a successful receipt. |
+| A public transaction is still pending after 60 seconds | Open Basescan. Wait for the receipt; do not submit a replacement from another account. If the network is stalled, switch to the prepared local run and name the network. | The public transaction only after a successful receipt. |
 | Wrong pickup secret | Show the readable rejection and retry with the real QR. | A rejected call passed simulation; no on-chain failed transaction exists unless one was deliberately mined. |
 | Relay does not show the voucher | Check private-channel connection and the retry state. Do not settle an amount the driver cannot verify. | On-chain lifecycle only; mark voucher delivery unavailable. |
-| The passenger's phone loses the browser session | Reopen the ride from P's wallet and call confirmDropoff to pay the full fare. Do not reuse a missing voucher key on another device. | Full-fare fallback, not a live voucher demonstration. |
+| The passenger profile loses the browser session | Reopen the ride from P's wallet and call confirmDropoff to pay the full fare. Do not reuse a missing voucher key on another device. | Full-fare fallback, not a live voucher demonstration. |
 | Timeout ride is still too early | Leave it InProgress and show TooEarly honestly. Use the contract smoke evidence for the timeout logic, then retry after the deadline if time permits. | Rehearsal evidence only for the live timeout step. |
 | Participant wallet is on the wrong chain | Switch to the exact chain shown by the app before signing. | Nothing until the chain matches. |
 | Final deployment or ABI differs | Stop. Do not send funds or present the old address. | Repository tests only. |
@@ -328,17 +338,15 @@ honest driver the bond.
 
 The intended secure handler authenticates participants and carries only their
 ride's address, chat and signed vouchers. It never gets a private wallet key or
-the ability to mint a valid voucher. It can delay or drop messages. The current
-implementation is an integration candidate whose final test and external
-provisioning are pending; it is not a claim of end-to-end encryption.
+the ability to mint a valid voucher. It can delay or drop messages. It runs on
+a hosted Supabase project and is not end-to-end encrypted.
 
 ### What remains centralised or unavailable?
 
 USDC can be frozen by Circle. Base controls ordering and liveness, although a
 public deadline still lets another caller advance the ride. The relay controls
 message availability and handles the data in its trust boundary. HTTPS hosting
-serves the frontend. The group has no final Base Sepolia deployment, hosted URL
-or configured relay access at this snapshot.
+serves the frontend.
 
 ### Why use a blockchain instead of a database?
 
@@ -353,7 +361,7 @@ The 80 contract tests, 4 Foundry invariants, 28 frontend tests, 12 Deno relay te
 and local JSON-RPC smoke run exercise the implemented paths, including final
 EIP-712 settlement and PostgreSQL authorization. None of these prove Base
 Sepolia inclusion, hosted edge behavior, HTTPS, camera or GPS behaviour, wallet
-UX or two-phone readiness. Those remain manual checks.
+UX or demo readiness. Those remain manual checks.
 
 ## Evidence to save
 
