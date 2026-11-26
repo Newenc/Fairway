@@ -38,8 +38,6 @@ not as a public-testnet or phone rehearsal:
 
 ### Still unexecuted
 
-- No Supabase relay project is configured or discoverable from the current
-  signed-out browser session. A project may exist under another account.
 - No two-phone happy, partial, rejected or timeout run has been rehearsed.
 - No clean-browser-profile rehearsal has been completed.
 
@@ -51,6 +49,13 @@ Do not use it for any run below.
 
 - Final contract deployed and verified on Base Sepolia (address below).
 - Frontend published by GitHub Pages over HTTPS (URL below), built against that address.
+
+### Executed on 2026-11-26
+
+- Supabase relay provisioned: Web3 sign-in, migration, function secrets and
+  `relay-bootstrap` deployed; the hosted app is rebuilt with its URL and public key.
+  The function answers the app origin and rejects a request without a session.
+  No wallet has signed in through it yet.
 
 ## Deployment card
 
@@ -64,7 +69,7 @@ observed. Rows that still describe an observation are pending.
 | USDC address | 0x036CbD53842c5426634e7929541eC2318f3dCF7e |
 | Ride deployment block | 63123792 |
 | HTTPS app | https://fairwayride.app/ |
-| Secure relay URL | Project configured with the final anon key and access rules |
+| Secure relay URL | https://wuqveccmdbpffnycnmck.supabase.co |
 | Passenger P | Dedicated wallet address on the passenger phone |
 | Driver D | Different dedicated wallet address on the driver phone |
 
