@@ -67,6 +67,9 @@ Do not use it for any run below.
     delivered through the relay and settled by the driver:
     [RideCompleted](https://sepolia.basescan.org/tx/0x0f92cb1bd15adda581d64dbe00cffdc4e6fa305d3868126a74d6cd084facc12a)
     toDriver 93000, fee 7000, refund 95000, 5000 burned.
+  - Ride 5, left unsigned past maxRideDuration, then abandoned by the passenger:
+    [RideCancelled](https://sepolia.basescan.org/tx/0xaed213825fffe2fa4c65fc4dff2befaeb3681b495b0a65e2c8d6359c080f002d)
+    toDriver 30000, refund 165000, 5000 burned. Both accounts then withdrew.
   - Both wallets signed in to the relay; the driver screen showed the signed amount.
 
 ## Deployment card
