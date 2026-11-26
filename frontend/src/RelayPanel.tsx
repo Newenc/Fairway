@@ -78,35 +78,62 @@ export function RelayPanel({ rideId, passenger, driver, status, voucherKey }: Pr
 
   if (!participant || status < 2 || status > 4) return null;
   if (!supabase) return <Note>The private relay is not set up. Exchange the pickup details directly; pickup and wallet payment still work.</Note>;
+  const mine = (row: RelayMessage) => row.sender.toLowerCase() === address?.toLowerCase();
+  const failure = error && <p className="hint bad" role="alert">{error} On-chain pickup and payment remain available.</p>;
+
+  if (!prePickup) {
+    return (
+      <section className="channel" aria-label="Private payment channel">
+        {connected ? (
+          <p className="channel-state"><i className="dot" />Private payment channel connected. Chat is closed once the ride starts.</p>
+        ) : (
+          <>
+            <p className="channel-state">Sign a free wallet message to open this ride's private payment channel.</p>
+            <Button small disabled={busy} onClick={() => void connect()}>{busy ? "Connecting…" : "Connect private channel"}</Button>
+          </>
+        )}
+        {failure}
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Private ride messages">
-      <h3>{prePickup ? "Find each other" : "Payment channel"}</h3>
+      <h3 className="title">Find each other</h3>
       {!connected ? (
-        <>
-          <p className="hint">Sign a free wallet message to open this ride's private channel.</p>
+        <div className="chat chat-closed">
+          <p>Share the exact pickup spot and chat before the ride. Opening the channel is a free wallet signature.</p>
           <Button small disabled={busy} onClick={() => void connect()}>{busy ? "Connecting…" : "Connect private channel"}</Button>
-        </>
-      ) : prePickup ? (
-        <>
-          {isPassenger && <label className="field">Exact pickup address
-            <input value={pickup} maxLength={1000} onChange={(event) => setPickup(event.target.value)} autoComplete="off" />
-            <Button small disabled={busy || !pickup.trim()} onClick={() => void send("pickup_address", pickup)}>Share pickup with driver</Button>
-          </label>}
-          <ul className="list" aria-live="polite">
-            {messages.map((row) => <li key={String(row.id)}>
-              <strong>{row.kind === "pickup_address" ? "Pickup" : row.sender.toLowerCase() === address?.toLowerCase() ? "You" : "Your ride partner"}</strong>
-              <p>{row.body}</p>
-            </li>)}
+        </div>
+      ) : (
+        <div className="chat">
+          {isPassenger && (
+            <form className="chat-row" onSubmit={(event) => { event.preventDefault(); void send("pickup_address", pickup); }}>
+              <input aria-label="Exact pickup address" placeholder="Exact pickup spot" value={pickup} maxLength={1000} onChange={(event) => setPickup(event.target.value)} autoComplete="off" />
+              <Button small type="submit" aria-label="Share pickup with driver" disabled={busy || !pickup.trim()}>Share</Button>
+            </form>
+          )}
+          <ul className="chat-log" aria-live="polite">
+            {messages.length === 0 && <li className="chat-empty">No message yet.</li>}
+            {messages.map((row) => row.kind === "pickup_address" ? (
+              <li key={String(row.id)} className="bubble bubble-pin">
+                <small>Pickup spot</small>
+                {row.body}
+              </li>
+            ) : (
+              <li key={String(row.id)} className={mine(row) ? "bubble bubble-mine" : "bubble"}>
+                <small>{mine(row) ? "You" : isPassenger ? "Driver" : "Passenger"}</small>
+                {row.body}
+              </li>
+            ))}
           </ul>
-          <form onSubmit={(event) => { event.preventDefault(); void send("chat", text); }}>
-            <label className="field">Message before pickup
-              <input value={text} maxLength={1000} onChange={(event) => setText(event.target.value)} autoComplete="off" />
-            </label>
-            <Button small type="submit" disabled={busy || !text.trim()}>Send message</Button>
+          <form className="chat-row" onSubmit={(event) => { event.preventDefault(); void send("chat", text); }}>
+            <input aria-label="Message before pickup" placeholder={isPassenger ? "Message your driver" : "Message your passenger"} value={text} maxLength={1000} onChange={(event) => setText(event.target.value)} autoComplete="off" />
+            <Button small kind="go" type="submit" aria-label="Send message" disabled={busy || !text.trim()}>Send</Button>
           </form>
-        </>
-      ) : <p className="hint">Private payment channel connected. Chat is closed once the ride starts.</p>}
-      {error && <p className="hint bad" role="alert">{error} On-chain pickup and payment remain available.</p>}
+        </div>
+      )}
+      {failure}
     </section>
   );
 }
