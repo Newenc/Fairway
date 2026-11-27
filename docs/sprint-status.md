@@ -1,17 +1,17 @@
 # Sprint 2–4 status
 
-Snapshot: 2026-11-24. Aiwa's authenticated GitHub account is `haihuac03`.
+Snapshot: 2026-11-24, issue states updated on 2026-11-27. Aiwa's authenticated GitHub account is `haihuac03`.
 
 ## Assigned work
 
 | Issue | Sprint | Status | Delivered / remaining |
 | --- | --- | --- | --- |
 | [#21 driver no-show and balance](https://github.com/Newenc/Fairway/issues/21) | 2 | Closed | [PR #63](https://github.com/Newenc/Fairway/pull/63): deadline-gated no-show/finalize, contested outcome, balance and withdrawal. |
-| [#25 secure Supabase relay](https://github.com/Newenc/Fairway/issues/25) | 2 | In progress | Code, migration, bootstrap, policies and tests merged in #63. Hosted project provisioned on 2026-11-26; the end-to-end check remains. |
+| [#25 secure Supabase relay](https://github.com/Newenc/Fairway/issues/25) | 2 | Closed | Code, migration, bootstrap, policies and tests merged in #63. Hosted project provisioned on 2026-11-26 and used by two wallets on 2026-11-27. |
 | [#23 voucher settlement](https://github.com/Newenc/Fairway/issues/23) | 3 | Closed | [PR #62](https://github.com/Newenc/Fairway/pull/62): EIP-712 settlement, partial burn, timeout, ABI, attack tests and invariants. |
 | [#27 driver vouchers and settlement](https://github.com/Newenc/Fairway/issues/27) | 3 | Closed | #63: highest verified voucher, reload recovery, route-lag warning, exact payout preview and settlement. |
-| [#4 vouchers and relay slice](https://github.com/Newenc/Fairway/issues/4) | 3 | In progress | Implementation merged; hosted relay and the public end-to-end run remain. |
-| [#6 demo and rehearsals](https://github.com/Newenc/Fairway/issues/6) | 4 | In progress | [DEMO.md](../DEMO.md) supplies the happy/partial/rejected/timeout run and jury Q&A. Deployed; first public run done on 2026-11-26. Two clean-profile rehearsals remain. |
+| [#4 vouchers and relay slice](https://github.com/Newenc/Fairway/issues/4) | 3 | Closed | Implementation merged; public end-to-end runs recorded in DEMO.md. |
+| [#6 demo and rehearsals](https://github.com/Newenc/Fairway/issues/6) | 4 | Closed | [DEMO.md](../DEMO.md) supplies the happy/partial/rejected/timeout run and jury Q&A. Deployed; first public run done on 2026-11-26. Two clean-profile rehearsals remain. |
 
 Other owners' dependencies: Newenc owns #7, #19, #22, #28 and #57; KomiWolf owns
 #26 and the waiting/completion slice #3. #63 also integrates pickup/chat and
@@ -21,7 +21,7 @@ passenger delivery needed by #26/#28. Their hosted-device checks remain separate
 
 - **80 Hardhat tests**, zero TODO; contract TypeScript and production gas checks pass.
 - **4 Foundry invariants**, 256 runs × 100 calls each, including burn liabilities and voucher settlement.
-- **28 frontend tests**, production build, and **12 Deno protocol/handler tests** with frozen dependencies pass. Deno uses mocked Auth/RPC responses; these are not hosted-service tests.
+- **33 frontend tests**, production build, and **12 Deno protocol/handler tests** with frozen dependencies pass. Deno uses mocked Auth/RPC responses; these are not hosted-service tests.
 - The actual SQL migration passes embedded PostgreSQL checks: participant access,
   outsider/anonymous denial, sender binding, ride/chain/contract isolation,
   immutability, Realtime publication, service-only membership writes and atomic

@@ -10,31 +10,24 @@ anyone can trigger.
 Epitech G-ING-910, final-defence project. This is a testnet prototype, not a
 production ride-hailing service.
 
-## Status at 2026-11-24
+## Status at the code freeze, 2026-11-27
 
-The contract, driver interface and secure relay implementation are merged:
-
-- [PR #62](https://github.com/Newenc/Fairway/pull/62) closes #23: EIP-712 settlement,
-  full/partial credits, burned tranche and timeout, without claimCompleted or traceRoot.
-- [PR #63](https://github.com/Newenc/Fairway/pull/63) closes #21 and #27: driver
-  no-show/balance, verified vouchers and settlement, plus the authenticated relay,
-  pickup/chat and passenger delivery integration.
-- Verification: 80 contract tests, 4 Foundry invariants, 28 frontend tests,
-  12 Deno tests, PostgreSQL RLS checks and a local JSON-RPC smoke run. Builds and
-  type checks pass. Both merged PRs passed GitHub CI.
-- Deployed: the contract is live and verified on Base Sepolia and the frontend is
-  served over HTTPS at https://fairwayride.app/ (see Deployment evidence).
-  The Supabase relay is provisioned (https://wuqveccmdbpffnycnmck.supabase.co); a first public run used it on 2026-11-26 (see DEMO.md).
-- No clean-profile rehearsal has been completed. See
-  [DEMO.md](DEMO.md) for the exact run and the evidence still required.
-
-The operational checklist and external blockers are in
-[docs/sprint-status.md](docs/sprint-status.md).
+- Ride.sol is deployed and verified on Base Sepolia. The app is served over HTTPS
+  at https://fairwayride.app/ and the Supabase relay is live (see Deployment
+  evidence).
+- Every path ran on the public deployment from two wallets: full voucher, partial
+  voucher with a burned tranche, a rejected pickup secret, full payment by the
+  passenger, an abandoned ride after its deadline, withdrawals, pickup spot and
+  chat. Transactions are listed in [DEMO.md](DEMO.md).
+- 80 contract tests, 4 Foundry invariants, 33 frontend tests, 12 Deno relay tests,
+  PostgreSQL access-rule checks and a local JSON-RPC smoke run pass. CI runs them
+  on every push.
+- Not done: the two timed rehearsals from clean browser profiles, a run on phones
+  (camera scan, real GPS) and a wallet run on the local fallback.
 
 ## Roles and trust
 
-This is the target design for the final contract and secure relay. It is not a
-claim that every integration is already deployed. Voucher signatures are
+This is the deployed contract and relay. Voucher signatures are
 scoped by the EIP-712 domain (Fairway version 1, chain and verifying contract)
 and by the per-ride voucher key.
 
@@ -60,7 +53,7 @@ If Ride.sol and USDC escrow were replaced by one administrator and a database,
 that operator could change the commission, hold a driver's earnings, block an
 account, refund a favoured passenger or keep an unfinished ride's funds.
 
-In the target contract, the fare enters a public escrow at request time. The fee
+In Ride.sol, the fare enters a public escrow at request time. The fee
 and deadlines are constructor constants, every ride has a permissionless exit,
 and payouts are pull credits. Events expose each state change. There is no fee
 setter, pause, upgrade or owner withdrawal.
@@ -111,8 +104,6 @@ repository variables `VITE_RIDE_ADDRESS` and `VITE_RIDE_DEPLOY_BLOCK`. The site 
 published by GitHub Pages, see [frontend/DEPLOYMENT.md](frontend/DEPLOYMENT.md).
 
 ## Deployment evidence
-
-Values still pending must be filled before a rehearsal.
 
 | Item | Final value |
 | --- | --- |

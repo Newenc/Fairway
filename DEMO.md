@@ -301,9 +301,8 @@ the passenger's app signed and which contract deadlines passed.
 The signature is EIP-712 data for Voucher(rideId, amount), domain Fairway
 version 1, the current chain and this contract. The ride stores one voucherKey,
 settle is driver-only while InProgress, and a final state blocks a second call.
-The local smoke run passed stranger, altered-amount and duplicate-settle
-rejection; the final attack-test result remains part of the pending integration
-gate.
+contracts/test/Attacks.ts covers a forged voucher, replay on another ride,
+contract or chain, and a second settle; the local smoke run rejects the same.
 
 ### Why does the passenger authorize a separate voucher key?
 
@@ -371,7 +370,7 @@ the power above shows the parts that remain off-chain or token-dependent.
 
 ### What do the tests prove?
 
-The 80 contract tests, 4 Foundry invariants, 28 frontend tests, 12 Deno relay tests,
+The 80 contract tests, 4 Foundry invariants, 33 frontend tests, 12 Deno relay tests,
 and local JSON-RPC smoke run exercise the implemented paths, including final
 EIP-712 settlement and PostgreSQL authorization. None of these prove Base
 Sepolia inclusion, hosted edge behavior, HTTPS, camera or GPS behaviour, wallet
