@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { formatUnits } from "viem";
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { DEPLOY_BLOCK, RIDE_ADDRESS, ride } from "./lib/ride";
 import { rideHistory, type HistoryRide } from "./lib/history";
 import { EXPLORER } from "./lib/tx";
 import { CHAIN } from "./lib/wagmi";
 import { Chip, Status, type ChipKind } from "./ui";
+import { usdc } from "./ui/format";
 
 const OUTCOME: Record<HistoryRide["outcome"], string> = {
   open: "Open",
@@ -25,10 +25,6 @@ const EVENT: Record<string, string> = {
   RideCompleted: "Paid",
   RideCancelled: "Cancelled",
 };
-
-function usdc(value: bigint) {
-  return `${Number(formatUnits(value, 6)).toLocaleString(undefined, { maximumFractionDigits: 4 })} USDC`;
-}
 
 function date(seconds?: number) {
   return seconds ? new Date(seconds * 1000).toLocaleString() : "...";

@@ -44,7 +44,6 @@ not as a public-testnet or phone rehearsal:
 - The local fallback was checked on 2026-11-27 up to the wallet: node, local
   deployment, scripts/local-smoke.mjs and the app served against the node. No
   wallet has run a ride on it.
-- The pickup address and chat messages were not checked in the public run.
 - No phone run: the camera QR scan and real GPS are not part of the demo.
 
 The existing Base Sepolia address 0x4e9a3a44236eD8Fe5A641572977471a348EcC57a is
@@ -73,6 +72,14 @@ Do not use it for any run below.
   - Ride 5, left unsigned past maxRideDuration, then abandoned by the passenger:
     [RideCancelled](https://sepolia.basescan.org/tx/0xaed213825fffe2fa4c65fc4dff2befaeb3681b495b0a65e2c8d6359c080f002d)
     toDriver 30000, refund 165000, 5000 burned. Both accounts then withdrew.
+  - Ride 7, on the hosted app after the interface update: pickup spot and chat
+    exchanged through the relay, then a full 20/20 voucher settled by the driver:
+    [RideCompleted](https://sepolia.basescan.org/tx/0xed1c62f1f814e7fc7d783cc1b0226b931e465b7e7826ad1f281b24e9780f52c7)
+    toDriver 120000, fee 10000, refund 70000.
+  - Rides 3 to 7 were sent while MetaMask had turned both accounts into EIP-7702
+    smart accounts: the explorer shows a MetaMask relayer as sender and Ride as an
+    internal call, with msg.sender still P or D. Both accounts are standard again
+    since 2026-11-27, so demo transactions go from P or D straight to Ride.
   - Both wallets signed in to the relay; the driver screen showed the signed amount.
 
 ## Deployment card
