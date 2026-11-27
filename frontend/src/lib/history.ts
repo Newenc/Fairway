@@ -3,9 +3,11 @@ import { rideAbi } from "./ride.abi";
 import { CHAIN } from "./wagmi";
 
 // The public Base Sepolia RPC caps eth_getLogs at 200 blocks, so on Base Sepolia
-// the logs come from Blockscout's indexer, which serves the whole range in one call.
-const LOGS_API = CHAIN.id === 84532 ? "https://base-sepolia.blockscout.com/api" : null;
+// the logs come from Blockscout's indexer. Its v2 API has the larger anonymous
+// quota; the older logs API is the fallback.
+const BLOCKSCOUT = CHAIN.id === 84532 ? "https://base-sepolia.blockscout.com" : null;
 const PAGE = 1000;
+const FRESH_MS = 20_000;
 
 type LogClient = Pick<PublicClient, "getLogs"> & {
   getBlock(args: { blockNumber: bigint }): Promise<{ timestamp: bigint }>;
@@ -31,15 +33,45 @@ export type HistoryRide = {
   events: RideEvent[];
 };
 
-async function blockscoutLogs(address: Address, fromBlock: bigint): Promise<RawLog[]> {
+async function blockscoutJson(url: string) {
+  const response = await fetch(url);
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(`Blockscout: ${body?.message ?? `HTTP ${response.status}`}`);
+  return body;
+}
+
+/** Newest first, 50 per page. */
+async function blockscoutV2Logs(address: Address, fromBlock: bigint): Promise<RawLog[]> {
+  const logs: RawLog[] = [];
+  let query = "";
+  for (;;) {
+    const body = await blockscoutJson(`${BLOCKSCOUT}/api/v2/addresses/${address}/logs${query}`);
+    if (!Array.isArray(body?.items)) throw new Error("Blockscout: bad response");
+    for (const l of body.items as Record<string, unknown>[]) {
+      logs.push({
+        blockNumber: BigInt(l.block_number as number),
+        logIndex: Number(l.index),
+        txHash: l.transaction_hash as Hex,
+        timestamp: Math.floor(Date.parse(l.block_timestamp as string) / 1000) || undefined,
+        topics: (l.topics as (Hex | null)[]).filter((t): t is Hex => t !== null),
+        data: l.data as Hex,
+      });
+    }
+    const next = body.next_page_params as Record<string, string | number> | null;
+    const reachedStart = logs.length > 0 && logs[logs.length - 1].blockNumber < fromBlock;
+    if (!next || reachedStart) return logs.filter((l) => l.blockNumber >= fromBlock);
+    query = `?${new URLSearchParams(Object.entries(next).map(([key, value]) => [key, String(value)]))}`;
+  }
+}
+
+async function blockscoutV1Logs(address: Address, fromBlock: bigint): Promise<RawLog[]> {
   const logs: RawLog[] = [];
   let from = fromBlock;
   for (;;) {
-    const url = `${LOGS_API}?module=logs&action=getLogs&address=${address}&fromBlock=${from}&toBlock=latest`;
-    const body = await (await fetch(url)).json();
-    if (!Array.isArray(body.result)) {
-      if (body.message === "No logs found") return logs;
-      throw new Error(`Blockscout: ${body.message ?? "bad response"}`);
+    const body = await blockscoutJson(`${BLOCKSCOUT}/api?module=logs&action=getLogs&address=${address}&fromBlock=${from}&toBlock=latest`);
+    if (!Array.isArray(body?.result)) {
+      if (body?.message === "No logs found") return logs;
+      throw new Error(`Blockscout: ${body?.message ?? "bad response"}`);
     }
     const page: RawLog[] = body.result.map((l: Record<string, string | null | (string | null)[]>) => ({
       blockNumber: BigInt(l.blockNumber as string),
@@ -56,6 +88,33 @@ async function blockscoutLogs(address: Address, fromBlock: bigint): Promise<RawL
     logs.push(...page.filter((l) => l.blockNumber < last));
     from = last;
   }
+}
+
+// Every screen shares one copy of the logs, so polling stays far below the
+// indexer's quota, and a refused call falls back to the last good copy.
+const cache = new Map<string, { at: number; logs: RawLog[]; pending?: Promise<RawLog[]> }>();
+
+async function blockscoutLogs(address: Address, fromBlock: bigint): Promise<RawLog[]> {
+  const key = `${address}:${fromBlock}`;
+  const known = cache.get(key);
+  if (known?.pending) return known.pending;
+  if (known && Date.now() - known.at < FRESH_MS) return known.logs;
+  const pending = blockscoutV2Logs(address, fromBlock)
+    .catch(() => blockscoutV1Logs(address, fromBlock))
+    .then((logs) => {
+      cache.set(key, { at: Date.now(), logs });
+      return logs;
+    })
+    .catch((error: unknown) => {
+      if (!known) {
+        cache.delete(key);
+        throw error;
+      }
+      cache.set(key, { at: Date.now(), logs: known.logs });
+      return known.logs;
+    });
+  cache.set(key, { at: known?.at ?? 0, logs: known?.logs ?? [], pending });
+  return pending;
 }
 
 async function rpcLogs(client: LogClient, address: Address, fromBlock: bigint): Promise<RawLog[]> {
@@ -95,7 +154,7 @@ export async function rideHistory(
   wallet: Address,
   driverBond: bigint,
 ) {
-  const raw = LOGS_API ? await blockscoutLogs(rideAddress, fromBlock) : await rpcLogs(client, rideAddress, fromBlock);
+  const raw = [...(BLOCKSCOUT ? await blockscoutLogs(rideAddress, fromBlock) : await rpcLogs(client, rideAddress, fromBlock))];
   raw.sort((a, b) => (a.blockNumber === b.blockNumber ? a.logIndex - b.logIndex : a.blockNumber < b.blockNumber ? -1 : 1));
 
   const byRide = new Map<bigint, RideEvent[]>();
