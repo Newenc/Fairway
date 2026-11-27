@@ -98,21 +98,19 @@ session. Its intended responsibilities are:
   an invalid signature into a valid one.
 
 The relay is an availability and data-handling dependency. It can delay or drop
-messages. The current Chrome profile is signed out of Supabase, and no project
-URL or access token is configured in this environment. The dashboard shows a
-sign-in page, so existing access cannot be inspected; this is not a claim that
-no project exists under another account.
+messages. It runs on a hosted Supabase project, set
+up as described in relay/README.md.
 
 Twelve mocked Deno relay tests and type checks pass. Separate embedded PostgreSQL RLS tests reject
 anonymous and outsider access, permit participants, isolate chain, contract and
 ride, assign the sender on the server, and protect messages, memberships and
 audit rows. Service-RPC atomic rollback also passes. That validates the schema,
-policies and rollback behavior against PostgreSQL; it does not validate a hosted
-Supabase project or edge-RPC bootstrap.
+policies and rollback behavior against PostgreSQL. The hosted project was
+exercised by two wallets on 2026-11-27 (DEMO.md).
 
 Without the relay, the on-chain money path remains available through
-confirmDropoff and the deadline exits. A live voucher transport run requires a
-configured relay because the driver must receive the passenger's signed
+confirmDropoff and the deadline exits. A live voucher transport run requires the
+relay because the driver must receive the passenger's signed
 authorization.
 
 ## Frontend and hosting
@@ -122,15 +120,8 @@ wagmi and produces EIP-712 vouchers in the browser. The passenger simulator is
 available through ?simulate for a deterministic presentation; the normal path
 uses phone geolocation. Both are frontend aids, not on-chain proofs.
 
-GitHub Pages is the intended HTTPS static path; scripts and instructions live
-in .github/workflows/pages.yml and frontend/DEPLOYMENT.md. GitHub reports no
-Pages site, no Actions variables and no environments at this snapshot. The
-available account can push but lacks admin and maintain permission. The owner
-must configure the
-[Actions variables](https://github.com/Newenc/Fairway/settings/variables/actions),
-enable [GitHub Pages](https://github.com/Newenc/Fairway/settings/pages) and
-verify the
-[github-pages environment](https://github.com/Newenc/Fairway/settings/environments).
+GitHub Pages serves the app over HTTPS at https://fairwayride.app/, rebuilt on
+every merge to main by .github/workflows/pages.yml; see frontend/DEPLOYMENT.md.
 
 The local fallback runs Hardhat and MockUSDC on port 8545 and Vite on the LAN.
 It proves the same contract rules without public-chain or HTTPS evidence. See

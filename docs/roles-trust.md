@@ -1,7 +1,6 @@
 # Roles and trust
 
-This is the target final design, not an assertion that the final public
-deployment and secure relay are already live. There is no arbiter.
+This is the deployed design. There is no arbiter.
 
 | Role | Can | Cannot | Trusted for |
 | --- | --- | --- | --- |
